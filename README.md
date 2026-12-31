@@ -54,7 +54,7 @@ Aplikasi memakai pola *bring your own key*: Anda membayar provider langsung dan 
    - **Organization** (nama organisasi, huruf kecil),
    - **Project** (default `default`),
    - **Country codes** (opsional, mis. `US, JP, SG`; kosongkan untuk semua),
-   - **Priority** (default `low`).
+   - **Priority** (default `high`).
 4. Referensi API: <https://docs.salad.com>.
 
 Biaya praktis mulai saat container berjalan (termasuk starting image). Image TurboOCR berukuran ±9,3 GB sehingga pull pertama bisa beberapa menit.

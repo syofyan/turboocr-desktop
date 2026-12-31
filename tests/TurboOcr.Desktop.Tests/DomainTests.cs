@@ -36,6 +36,7 @@ public class DomainTests
         Assert.Equal("both", s.OutputFormat);
         Assert.False(s.IncludeSubfolders);
         Assert.Equal("default", s.SaladProject);
+        Assert.Equal("high", s.SaladPriority);
     }
 
     [Theory]

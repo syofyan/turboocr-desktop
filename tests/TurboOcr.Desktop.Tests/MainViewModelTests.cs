@@ -258,6 +258,7 @@ public class MainViewModelTests : IDisposable
         Assert.True(vm.IncludeSubfolders);
         Assert.Equal("150", vm.DpiText);
         Assert.Equal("8", vm.ConcurrencyText);
+        Assert.Equal("high", vm.SaladPriority);
         Assert.Matches(@"^\d+\.\d+\.\d+([.-].+)?$", vm.AppVersion);
         Assert.Equal($"Versi {vm.AppVersion}", vm.AppVersionLabel);
         Assert.Contains($".NET 10", vm.AppVersionLine);
@@ -963,7 +964,7 @@ public class MainViewModelTests : IDisposable
             if (e.PropertyName == nameof(MainViewModel.ActiveGpuPriceText)) activePriceNotifications++;
         };
 
-        vm.SaladPriority = "high";
+        vm.SaladPriority = "medium"; // default sekarang "high", ubah ke nilai lain agar memicu refresh
 
         Assert.Equal(1, salad.PricingCalls);
         Assert.Equal("$0.52/jam", vm.GpuFamilies.SelectMany(f => f.Options).Single(o => o.Option.Key == "sm120-5090").PriceText);

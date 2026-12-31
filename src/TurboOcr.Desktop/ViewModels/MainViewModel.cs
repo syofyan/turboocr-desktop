@@ -202,7 +202,7 @@ public sealed partial class MainViewModel : ObservableObject
     [ObservableProperty] private string _saladOrganization = "";
     [ObservableProperty] private string _saladProject = "default";
     [ObservableProperty] private string _saladCountryCodes = CountryCodeList.Default;
-    [ObservableProperty] private string _saladPriority = "low";
+    [ObservableProperty] private string _saladPriority = "high";
 
     [ObservableProperty] private string _runPodApiKey = "";
 
@@ -281,7 +281,7 @@ public sealed partial class MainViewModel : ObservableObject
         _saladOrganization = _settings.SaladOrganization;
         _saladProject = string.IsNullOrWhiteSpace(_settings.SaladProject) ? "default" : _settings.SaladProject;
         _saladCountryCodes = _settings.SaladCountryCodes;
-        _saladPriority = string.IsNullOrWhiteSpace(_settings.SaladPriority) ? "low" : _settings.SaladPriority;
+        _saladPriority = string.IsNullOrWhiteSpace(_settings.SaladPriority) ? "high" : _settings.SaladPriority;
         _runPodApiKey = _settings.RunPodApiKey;
         _inputDirectory = _settings.InputDirectory;
         _outputDirectory = _settings.OutputDirectory;
@@ -1084,7 +1084,7 @@ public sealed partial class MainViewModel : ObservableObject
                 Organization = SaladOrganization.Trim(),
                 Project = SaladProject.Trim(),
                 CountryCodes = codes,
-                Priority = string.IsNullOrWhiteSpace(SaladPriority) ? "low" : SaladPriority.Trim(),
+                Priority = string.IsNullOrWhiteSpace(SaladPriority) ? "high" : SaladPriority.Trim(),
             };
             return true;
         }

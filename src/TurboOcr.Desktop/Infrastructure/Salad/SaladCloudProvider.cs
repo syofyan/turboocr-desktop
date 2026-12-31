@@ -16,7 +16,7 @@ namespace TurboOcr.Desktop.Infrastructure.Salad;
 public sealed class SaladCloudProvider : ICloudProvider
 {
     const string DefaultBaseUrl = "https://api.salad.com/api/public";
-    const string DefaultPriority = "low";
+    const string DefaultPriority = "high";
 
     static readonly Dictionary<string, string> GpuClassNames = new(StringComparer.OrdinalIgnoreCase)
     {
