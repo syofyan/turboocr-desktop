@@ -86,6 +86,33 @@ Angka pada aplikasi adalah estimasi. Tagihan sebenarnya tetap mengikuti dashboar
 - Saat jendela ditutup ketika proses berjalan, aplikasi membatalkan proses dan menunggu penghapusan box selesai (maksimal 20 detik).
 - Jika proses dibunuh paksa (`SIGKILL`) atau mesin mati mendadak, penghapusan otomatis tidak dapat berjalan; periksa dashboard provider.
 
+## Hasil pengujian
+
+Pengujian batch menggunakan dataset yang sama untuk setiap GPU:
+
+- **Total file:** 449 file
+- **PDF:** 349 file
+- **Gambar:** 100 file (50 PNG, 50 JPG)
+- **Total halaman:** 968 halaman (907 halaman bertabel)
+- **Hasil:** 449 berhasil, 0 gagal
+- **Pengaturan:** DPI 120, concurrency 12, image `v1.0.5`
+
+| Provider | GPU | Tarif | Durasi proses | Durasi tertagih | Estimasi biaya |
+|---|---|---|---:|---:|---:|
+| SaladCloud | RTX 5060 Ti 16 GB | $0.16/jam | 10:43 | 02:48 | $0.0073 |
+| SaladCloud | RTX 5070 Ti 16 GB | $0.16/jam | 07:30 | 02:33 | $0.0067 |
+| SaladCloud | RTX 5080 16 GB | $0.15/jam | 10:47 | 03:44 | $0.0093 |
+| SaladCloud | RTX 4090 24 GB | $0.16/jam | 10:07 | 02:47 | $0.0074 |
+| SaladCloud | RTX 5090 32 GB | $0.37/jam | 10:01 | ±03:35* | ±$0.02* |
+| RunPod | RTX PRO 4500 Blackwell 32 GB | $0.72/jam | 04:03 | 04:02 | $0.05 |
+
+\* Pengukuran manual sebelum perbaikan perhitungan durasi tertagih. Estimasi lama saat itu dihitung dari durasi proses ($0.06). Sebelum perbaikan yang sama, RTX 5080 SaladCloud juga sempat mencatat durasi proses 08:08 dengan estimasi lama $0.02.
+
+Catatan:
+- Durasi proses mencakup unduh image/provisioning sampai box dihapus.
+- Durasi tertagih SaladCloud dihitung sejak container mulai (state Starting); RunPod sejak pod dibuat/di-request.
+- Tarif mengikuti harga live saat pengujian; tagihan aktual tetap mengikuti dashboard provider.
+
 ## Batasan
 
 - Input hanya PDF dan gambar (PNG, JPG/JPEG, WEBP, BMP, TIFF), maksimal 50 MB per file.
