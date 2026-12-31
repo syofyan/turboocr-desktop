@@ -105,7 +105,7 @@ public class SaladCloudProviderTests
         Assert.Equal("/health/ready", startup.GetProperty("http").GetProperty("path").GetString());
         Assert.Equal(8090, startup.GetProperty("http").GetProperty("port").GetInt32());
         Assert.Equal(30, startup.GetProperty("initial_delay_seconds").GetInt32());
-        Assert.Equal(30, startup.GetProperty("period_seconds").GetInt32());
+        Assert.Equal(5, startup.GetProperty("period_seconds").GetInt32());
         Assert.Equal(20, startup.GetProperty("failure_threshold").GetInt32());
         Assert.Equal(10, startup.GetProperty("timeout_seconds").GetInt32());
 

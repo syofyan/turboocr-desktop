@@ -38,7 +38,7 @@ Settings disimpan saat pindah halaman, mulai OCR, dan saat aplikasi ditutup. Saa
 2. `InputFileDiscovery` mengumpulkan `.pdf` dan gambar (`.png`, `.jpg`, `.jpeg`, `.webp`, `.bmp`, `.tif`, `.tiff`) secara opsional rekursif; file > 50 MB langsung ditandai gagal dan tidak diunggah. `PdfInspector` menghitung estimasi halaman PDF untuk progres; gambar dihitung 1 halaman.
 3. Box API key dibuat acak per sesi (32 byte → 64 hex). `ICloudProvider.BuildEnvironment` menyuntikkan `TURBOOCR_API_KEY`.
 4. `ICloudProvider.CreateWorkspaceAsync` membuat resource GPU:
-   - **SaladCloud**: `POST /organizations/{org}/projects/{project}/containers` (`autostart_policy=false`, `restart_policy=never`, `networking.auth=false`, port `8090`), tunggu status pending selesai, lalu `POST .../start`. Probe: startup `GET /health/ready` (initial 30s, period 30s, failure threshold 20, timeout 10s); readiness `GET /health/live` (initial 5s, period 5s, failure threshold 3, timeout 5s).
+   - **SaladCloud**: `POST /organizations/{org}/projects/{project}/containers` (`autostart_policy=false`, `restart_policy=never`, `networking.auth=false`, port `8090`), tunggu status pending selesai, lalu `POST .../start`. Probe: startup `GET /health/ready` (initial 30s, period 5s, failure threshold 20, timeout 10s); readiness `GET /health/live` (initial 5s, period 5s, failure threshold 3, timeout 5s).
    - **RunPod**: `POST /v2/pods` (image, GPU, disk, port `8090/http`, env). Proxy URL `https://<pod-id>-8090.proxy.runpod.net`.
 5. `OcrJobService` menunggu `GET /health/ready` di URL proxy hingga siap (poll dengan timeout), lalu memproses file dengan `SemaphoreSlim` sebesar concurrency.
    - JSON PDF: `POST /ocr/pdf?mode=ocr&layout=1&tables=1&dpi={dpi}` → simpan raw JSON ke `json/<rel>.json`.

@@ -224,7 +224,7 @@ public sealed class SaladCloudProvider : ICloudProvider
                 ["single_connection_limit"] = false,
             },
             ["readiness_probe"] = Probe("/health/live", spec.ExposedPort, initialDelay: 5, period: 5, failureThreshold: 3, timeout: 5),
-            ["startup_probe"] = Probe("/health/ready", spec.ExposedPort, initialDelay: 30, period: 30, failureThreshold: 20, timeout: 10),
+            ["startup_probe"] = Probe("/health/ready", spec.ExposedPort, initialDelay: 30, period: 5, failureThreshold: 20, timeout: 10),
         };
         if (countries.Count > 0) body["country_codes"] = countries;
 
