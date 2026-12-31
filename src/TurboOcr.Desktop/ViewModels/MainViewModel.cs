@@ -303,6 +303,9 @@ public sealed partial class MainViewModel : ObservableObject
 
     public bool HasSelectedImageTagDetails => !string.IsNullOrWhiteSpace(SelectedImageTagDetails);
 
+    public string ActiveGpuStatusText =>
+        SelectedComputeOption is { } option ? $"{option.Title} · Siap digunakan" : "Siap digunakan";
+
     public string PricingRefreshLabel => IsRefreshingPricing ? "Memuat…" : "Perbarui Harga dan Stok";
 
     public IBrush PricingStatusBrush =>
@@ -420,6 +423,7 @@ public sealed partial class MainViewModel : ObservableObject
         if (!_suppressComputePreferred && value != null) _preferredComputeKey = value.Key;
         SyncGpuSelection(value?.Key);
         UpdateComputePriceText();
+        OnPropertyChanged(nameof(ActiveGpuStatusText));
         OnPropertyChanged(nameof(IsStandarPresetSelected));
         OnPropertyChanged(nameof(IsCepatPresetSelected));
     }
@@ -644,6 +648,7 @@ public sealed partial class MainViewModel : ObservableObject
         finally { _suppressComputePreferred = false; }
         SyncGpuSelection(selected?.Key);
         UpdateComputePriceText();
+        OnPropertyChanged(nameof(ActiveGpuStatusText));
         OnPropertyChanged(nameof(IsStandarPresetSelected));
         OnPropertyChanged(nameof(IsCepatPresetSelected));
         OnPropertyChanged(nameof(StandarPresetSubtitle));

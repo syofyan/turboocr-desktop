@@ -50,6 +50,15 @@
       <Setter Property="Background" Value="{StaticResource PrimarySoft}" />
     </Style>
 
+    <Style Selector="Border.statusCard">
+      <Setter Property="Background" Value="#142235" />
+      <Setter Property="BorderBrush" Value="#24364E" />
+      <Setter Property="BorderThickness" Value="1" />
+      <Setter Property="CornerRadius" Value="14" />
+      <Setter Property="Padding" Value="14" />
+      <Setter Property="BoxShadow" Value="0 2 6 0 #1A0F172A" />
+    </Style>
+
     <Style Selector="Border.soft">
       <Setter Property="Background" Value="{StaticResource Slate50}" />
       <Setter Property="BorderBrush" Value="{StaticResource Slate200}" />

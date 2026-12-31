@@ -51,20 +51,29 @@
           </Button>
         </StackPanel>
 
-        <StackPanel Grid.Row="2" VerticalAlignment="Center" Spacing="8" Margin="0,12,0,0">
-          <Border Classes="soft" Padding="12">
-            <StackPanel Spacing="5">
-              <TextBlock Classes="section" Text="PROVIDER AKTIF" />
-              <TextBlock Text="{Binding SelectedProvider.DisplayName}" FontSize="13" FontWeight="SemiBold"
-                         Foreground="{StaticResource Slate900}" />
-              <TextBlock Text="{Binding SelectedComputeOption.Title}" Classes="muted" FontSize="11.5" />
-              <StackPanel Orientation="Horizontal" Spacing="8" Margin="0,4,0,0">
-                <Border Width="8" Height="8" CornerRadius="4" Background="{StaticResource Success}" VerticalAlignment="Center" />
-                <TextBlock Text="Box dihapus secara otomatis" FontSize="11" Foreground="{StaticResource Success}" FontWeight="SemiBold" />
+        <StackPanel Grid.Row="2" Spacing="8" Margin="0,50,0,0">
+          <Border Classes="statusCard">
+            <StackPanel Spacing="10">
+              <StackPanel Spacing="4">
+                <StackPanel Orientation="Horizontal" Spacing="8">
+                  <Border Width="8" Height="8" CornerRadius="4" Background="#34D399" VerticalAlignment="Center" />
+                  <TextBlock Text="{Binding SelectedProvider.DisplayName}" FontSize="14" FontWeight="Bold" Foreground="White" />
+                </StackPanel>
+                <TextBlock Text="{Binding ActiveGpuStatusText}" FontSize="11.5" Foreground="#A7B4C8"
+                           TextWrapping="Wrap" LineHeight="17" />
               </StackPanel>
+              <Border Height="1" Background="#2B3D56" />
+              <Grid ColumnDefinitions="*,Auto" RowDefinitions="Auto,Auto" RowSpacing="7" ColumnSpacing="8">
+                <TextBlock Text="Persiapan" FontSize="11.5" Foreground="#A7B4C8" VerticalAlignment="Center" />
+                <TextBlock Grid.Column="1" Text="±2–10 mnt" FontSize="11.5" FontWeight="SemiBold"
+                           Foreground="#F8FAFC" VerticalAlignment="Center" />
+                <TextBlock Grid.Row="1" Text="Hapus otomatis" FontSize="11.5" Foreground="#A7B4C8" VerticalAlignment="Center" />
+                <TextBlock Grid.Row="1" Grid.Column="1" Text="aktif" FontSize="11.5" FontWeight="SemiBold"
+                           Foreground="#F8FAFC" VerticalAlignment="Center" />
+              </Grid>
             </StackPanel>
           </Border>
-          <Border Height="1" Background="{StaticResource Slate200}" Margin="2,8,2,4" />
+          <!-- <Border Height="1" Background="{StaticResource Slate200}" Margin="2,8,2,4" />
           <TextBlock Classes="section" Text="LAINNYA" Margin="12,2,0,2" />
           <Button Classes="nav" Classes.active="{Binding IsAboutPage}" Command="{Binding GoAboutCommand}">
             <StackPanel Orientation="Horizontal" Spacing="12">
@@ -73,10 +82,10 @@
               </Border>
               <TextBlock Text="Informasi" VerticalAlignment="Center" />
             </StackPanel>
-          </Button>
+          </Button> -->
         </StackPanel>
 
-        <TextBlock Grid.Row="3" Text="v0.1.0 · MIT · Sumber Terbuka" Classes="caption" Margin="4,0,0,0" />
+        <TextBlock Grid.Row="3" Text="Versi 0.1.0" Classes="caption" Margin="4,0,0,0" />
       </Grid>
     </Border>
 
