@@ -89,6 +89,8 @@ public class OcrJobServiceTests : IDisposable
         public CloudWorkspace? CreateResult { get; set; }
 
         public Task ValidateCredentialsAsync(ProviderCredential credential, CancellationToken ct = default) => Task.CompletedTask;
+        public Task<IReadOnlyList<ComputePriceQuote>> GetLivePricingAsync(ProviderCredential credential, CancellationToken ct = default) =>
+            Task.FromResult<IReadOnlyList<ComputePriceQuote>>(Array.Empty<ComputePriceQuote>());
 
         public Task<CloudWorkspace> CreateWorkspaceAsync(ProviderCredential credential, WorkspaceSpec spec, CancellationToken ct = default)
         {

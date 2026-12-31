@@ -27,8 +27,8 @@ public sealed class RunPodProvider : ICloudProvider
         ["sm89-ada6000"] = "NVIDIA RTX 6000 Ada Generation",
     };
 
-    const string FamilyBlackwell = "sm_120 · Blackwell";
-    const string FamilyAda = "sm_89 · Ada";
+    const string FamilyBlackwell = "Blackwell · sm_120";
+    const string FamilyAda = "Ada · sm_89";
 
     static readonly IReadOnlyList<ComputeOption> Options = new[]
     {
@@ -93,6 +93,56 @@ public sealed class RunPodProvider : ICloudProvider
         using var resp = await _http.SendAsync(req, ct).ConfigureAwait(false);
         if (!resp.IsSuccessStatusCode)
             throw await ErrorAsync(resp, ct).ConfigureAwait(false);
+    }
+
+    public async Task<IReadOnlyList<ComputePriceQuote>> GetLivePricingAsync(ProviderCredential credential, CancellationToken ct = default)
+    {
+        EnsureApiKey(credential);
+        using var req = NewRequest(HttpMethod.Get, "/v2/catalog/gpus?include=AVAILABILITY&product=POD", credential.ApiKey);
+        using var resp = await _http.SendAsync(req, ct).ConfigureAwait(false);
+        if (!resp.IsSuccessStatusCode)
+            throw await ErrorAsync(resp, ct).ConfigureAwait(false);
+        var text = await resp.Content.ReadAsStringAsync(ct).ConfigureAwait(false);
+        using var doc = JsonDocument.Parse(text);
+        var byId = new Dictionary<string, (double Price, bool Secure, string Availability)>(StringComparer.OrdinalIgnoreCase);
+        if (doc.RootElement.TryGetProperty("gpus", out var gpus) && gpus.ValueKind == JsonValueKind.Array)
+        {
+            foreach (var g in gpus.EnumerateArray())
+            {
+                if (g.ValueKind != JsonValueKind.Object) continue;
+                var id = Str(g, "id");
+                if (string.IsNullOrWhiteSpace(id)) continue;
+                var secure = g.TryGetProperty("secure", out var sv) && sv.ValueKind == JsonValueKind.True;
+                var availability = Str(g, "availability");
+                var price = 0.0;
+                if (g.TryGetProperty("price", out var p) && p.ValueKind == JsonValueKind.Object &&
+                    p.TryGetProperty("secure", out var sp) && sp.ValueKind == JsonValueKind.Number)
+                    sp.TryGetDouble(out price);
+                byId[id] = (price, secure, availability);
+            }
+        }
+
+        var fetchedAt = DateTimeOffset.UtcNow;
+        var quotes = new List<ComputePriceQuote>();
+        foreach (var option in Options)
+        {
+            if (!GpuIds.TryGetValue(option.Key, out var gpuId)) continue;
+            if (!byId.TryGetValue(gpuId, out var info)) continue;
+            if (info.Price <= 0) continue;
+            var availability = (info.Availability ?? "").Trim().ToUpperInvariant();
+            if (!info.Secure) availability = "NONE";
+            var available = info.Secure && availability != "NONE";
+            quotes.Add(new ComputePriceQuote
+            {
+                ComputeOptionKey = option.Key,
+                GpuId = gpuId,
+                PricePerHour = info.Price,
+                Availability = availability,
+                Available = available,
+                FetchedAt = fetchedAt,
+            });
+        }
+        return quotes;
     }
 
     public async Task<CloudWorkspace> CreateWorkspaceAsync(ProviderCredential credential, WorkspaceSpec spec, CancellationToken ct = default)

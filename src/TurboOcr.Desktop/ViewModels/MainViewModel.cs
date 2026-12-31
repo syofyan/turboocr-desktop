@@ -1,5 +1,6 @@
 using System.Collections.ObjectModel;
 using System.Globalization;
+using Avalonia.Media;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using TurboOcr.Desktop.Application;
@@ -30,26 +31,114 @@ public sealed class ProviderItem
 public sealed partial class GpuOptionItem : ObservableObject
 {
     public ComputeOption Option { get; }
-    public string Title => Option.Title;
-    public string VramText => Option.VramGb > 0 ? $"{Option.VramGb} GB VRAM" : Option.Subtitle;
-    public string PriceText => $"≈ ${Option.PricePerHour.ToString("0.00", CultureInfo.InvariantCulture)}/jam";
-    public string Badge => Option.IsRecommended ? "Rekomendasi" : "";
-    public bool HasBadge => Option.IsRecommended;
-    public IRelayCommand SelectCommand { get; }
-
-    [ObservableProperty] private bool _isSelected;
 
     public GpuOptionItem(ComputeOption option, Action<GpuOptionItem> onSelect)
     {
         Option = option;
         SelectCommand = new RelayCommand(() => onSelect(this));
     }
+
+    [ObservableProperty] private bool _isSelected;
+    [ObservableProperty] private double? _livePricePerHour;
+    [ObservableProperty] private string _availability = "";
+    [ObservableProperty] private bool _hasAvailability;
+    [ObservableProperty] private bool _canSelect = true;
+
+    public IRelayCommand SelectCommand { get; }
+
+    public string Title => Option.Title;
+    public string VramText => Option.VramGb > 0 ? $"{Option.VramGb} GB VRAM" : Option.Subtitle;
+    public string Badge => Option.IsRecommended ? "REKOMENDASI" : "";
+    public bool HasBadge => Option.IsRecommended;
+    public double EffectivePricePerHour => LivePricePerHour ?? Option.PricePerHour;
+    public string PriceText => "$" + EffectivePricePerHour.ToString("0.00", CultureInfo.InvariantCulture) + "/jam";
+    public string PriceTagLabel => LivePricePerHour.HasValue ? "LIVE" : "ESTIMASI";
+
+    public string AvailabilityText => (Availability ?? "").ToUpperInvariant() switch
+    {
+        "HIGH" => "Stok tinggi",
+        "MEDIUM" => "Stok sedang",
+        "LOW" => "Stok rendah",
+        "NONE" => "Stok habis",
+        "" => "",
+        _ => Availability ?? "",
+    };
+
+    public IBrush AvailabilityBackground => (Availability ?? "").ToUpperInvariant() switch
+    {
+        "HIGH" => UiPalette.SuccessSoft,
+        "MEDIUM" => UiPalette.PrimarySoft,
+        "LOW" => UiPalette.WarningSoft,
+        "NONE" => UiPalette.DangerSoft,
+        _ => UiPalette.Slate100,
+    };
+
+    public IBrush AvailabilityForeground => (Availability ?? "").ToUpperInvariant() switch
+    {
+        "HIGH" => UiPalette.Success,
+        "MEDIUM" => UiPalette.PrimaryHover,
+        "LOW" => UiPalette.Warning,
+        "NONE" => UiPalette.Danger,
+        _ => UiPalette.Slate600,
+    };
+
+    public IBrush PriceTagBackground => LivePricePerHour.HasValue ? UiPalette.SuccessSoft : UiPalette.Slate100;
+    public IBrush PriceTagForeground => LivePricePerHour.HasValue ? UiPalette.Success : UiPalette.Slate500;
+
+    public IBrush CardBackground => IsSelected ? UiPalette.PrimarySoft : UiPalette.White;
+    public IBrush CardBorder => IsSelected ? UiPalette.Primary : UiPalette.Slate200;
+    public IBrush TitleColor => IsSelected ? UiPalette.PrimaryHover : UiPalette.Slate900;
+    public IBrush DotBorder => IsSelected ? UiPalette.Primary : UiPalette.Slate300;
+    public IBrush DotFill => IsSelected ? UiPalette.Primary : UiPalette.White;
+
+    public void ApplyLiveQuote(ComputePriceQuote quote)
+    {
+        LivePricePerHour = quote.PricePerHour;
+        Availability = quote.Availability ?? "";
+        HasAvailability = !string.IsNullOrWhiteSpace(quote.Availability);
+        CanSelect = quote.Available;
+    }
+
+    partial void OnIsSelectedChanged(bool value)
+    {
+        OnPropertyChanged(nameof(CardBackground));
+        OnPropertyChanged(nameof(CardBorder));
+        OnPropertyChanged(nameof(TitleColor));
+        OnPropertyChanged(nameof(DotBorder));
+        OnPropertyChanged(nameof(DotFill));
+    }
+
+    partial void OnLivePricePerHourChanged(double? value)
+    {
+        OnPropertyChanged(nameof(PriceText));
+        OnPropertyChanged(nameof(PriceTagLabel));
+        OnPropertyChanged(nameof(EffectivePricePerHour));
+        OnPropertyChanged(nameof(PriceTagBackground));
+        OnPropertyChanged(nameof(PriceTagForeground));
+    }
+
+    partial void OnAvailabilityChanged(string value)
+    {
+        OnPropertyChanged(nameof(AvailabilityText));
+        OnPropertyChanged(nameof(AvailabilityBackground));
+        OnPropertyChanged(nameof(AvailabilityForeground));
+    }
 }
 
 public sealed class GpuFamilyGroup
 {
     public string Title { get; init; } = "";
+    public string Subtitle { get; init; } = "";
+    public string FamilyKey { get; init; } = "";
     public IReadOnlyList<GpuOptionItem> Options { get; init; } = Array.Empty<GpuOptionItem>();
+
+    public bool IsSm120 =>
+        string.Equals(FamilyKey, "sm_120", StringComparison.OrdinalIgnoreCase) ||
+        string.Equals(FamilyKey, "sm120", StringComparison.OrdinalIgnoreCase);
+
+    public string BadgeText => IsSm120 ? "sm_120" : "sm_89";
+    public IBrush BadgeBackground => IsSm120 ? UiPalette.IndigoSoft : UiPalette.TealSoft;
+    public IBrush BadgeForeground => IsSm120 ? UiPalette.Indigo : UiPalette.Teal;
 }
 
 public sealed partial class MainViewModel : ObservableObject
@@ -92,6 +181,14 @@ public sealed partial class MainViewModel : ObservableObject
     [ObservableProperty] private string _connectionTestMessage = "";
     [ObservableProperty] private bool _hasConnectionTestError;
     [ObservableProperty] private bool _hasConnectionTestSuccess;
+
+    const string DefaultPricingNote =
+        "Harga adalah estimasi statis. Klik Perbarui Harga & Stok untuk mengambil harga & ketersediaan live dari provider.";
+
+    [ObservableProperty] private bool _isRefreshingPricing;
+    [ObservableProperty] private string _pricingStatusMessage = DefaultPricingNote;
+    [ObservableProperty] private bool _pricingStatusIsError;
+    bool _hasLiveQuotes;
 
     public ObservableCollection<ImageTagInfo> ImageTags { get; } = new();
     [ObservableProperty] private ImageTagInfo? _selectedImageTag;
@@ -205,6 +302,41 @@ public sealed partial class MainViewModel : ObservableObject
 
     public bool HasSelectedImageTagDetails => !string.IsNullOrWhiteSpace(SelectedImageTagDetails);
 
+    public string PricingRefreshLabel => IsRefreshingPricing ? "Memuat…" : "Perbarui Harga & Stok";
+
+    public IBrush PricingStatusBrush =>
+        PricingStatusIsError ? UiPalette.Danger : _hasLiveQuotes ? UiPalette.Success : UiPalette.Slate500;
+
+    public bool IsHematPresetSelected => string.Equals(SelectedComputeOption?.Key, "sm89-4090", StringComparison.OrdinalIgnoreCase);
+    public bool IsCepatPresetSelected => string.Equals(SelectedComputeOption?.Key, "sm120-5090", StringComparison.OrdinalIgnoreCase);
+
+    public string HematPresetSubtitle
+    {
+        get
+        {
+            var item = FindGpuItem("sm89-4090");
+            var price = item?.PriceText
+                        ?? "$" + (ComputeOptions.FirstOrDefault(o => o.Key == "sm89-4090")?.PricePerHour ?? 0.25).ToString("0.00", CultureInfo.InvariantCulture) + "/jam";
+            var title = item?.Title ?? "RTX 4090";
+            return $"{price} · {title}";
+        }
+    }
+
+    public string CepatPresetSubtitle
+    {
+        get
+        {
+            var item = FindGpuItem("sm120-5090");
+            var price = item?.PriceText
+                        ?? "$" + (ComputeOptions.FirstOrDefault(o => o.Key == "sm120-5090")?.PricePerHour ?? 0.37).ToString("0.00", CultureInfo.InvariantCulture) + "/jam";
+            var title = item?.Title ?? "RTX 5090";
+            return $"{price} · {title}";
+        }
+    }
+
+    GpuOptionItem? FindGpuItem(string key) =>
+        GpuFamilies.SelectMany(f => f.Options).FirstOrDefault(i => i.Option.Key.Equals(key, StringComparison.OrdinalIgnoreCase));
+
     public OutputFormat SelectedFormat => _format;
 
     public bool IsFormatJson
@@ -275,6 +407,10 @@ public sealed partial class MainViewModel : ObservableObject
         HasConnectionTestError = false;
         HasConnectionTestSuccess = false;
         ConnectionTestMessage = "";
+        _hasLiveQuotes = false;
+        PricingStatusIsError = false;
+        PricingStatusMessage = DefaultPricingNote;
+        OnPropertyChanged(nameof(PricingStatusBrush));
         PopulateComputeOptions();
     }
 
@@ -283,6 +419,8 @@ public sealed partial class MainViewModel : ObservableObject
         if (!_suppressComputePreferred && value != null) _preferredComputeKey = value.Key;
         SyncGpuSelection(value?.Key);
         UpdateComputePriceText();
+        OnPropertyChanged(nameof(IsHematPresetSelected));
+        OnPropertyChanged(nameof(IsCepatPresetSelected));
     }
 
     partial void OnSelectedImageTagChanged(ImageTagInfo? value)
@@ -301,9 +439,82 @@ public sealed partial class MainViewModel : ObservableObject
         StartOcrCommand.NotifyCanExecuteChanged();
         CancelCommand.NotifyCanExecuteChanged();
         TestConnectionCommand.NotifyCanExecuteChanged();
+        RefreshPricingCommand.NotifyCanExecuteChanged();
     }
 
     partial void OnIsTestingConnectionChanged(bool value) => TestConnectionCommand.NotifyCanExecuteChanged();
+
+    partial void OnIsRefreshingPricingChanged(bool value)
+    {
+        OnPropertyChanged(nameof(PricingRefreshLabel));
+        RefreshPricingCommand.NotifyCanExecuteChanged();
+    }
+
+    partial void OnPricingStatusIsErrorChanged(bool value) => OnPropertyChanged(nameof(PricingStatusBrush));
+
+    [RelayCommand]
+    void SelectHemat() => SelectComputeKey("sm89-4090");
+
+    [RelayCommand]
+    void SelectCepat() => SelectComputeKey("sm120-5090");
+
+    void SelectComputeKey(string key)
+    {
+        var option = ComputeOptions.FirstOrDefault(o => o.Key.Equals(key, StringComparison.OrdinalIgnoreCase));
+        if (option != null) SelectedComputeOption = option;
+    }
+
+    bool CanRefreshPricing => !IsRunning && !IsRefreshingPricing;
+
+    [RelayCommand(CanExecute = nameof(CanRefreshPricing))]
+    async Task RefreshPricingAsync()
+    {
+        var provider = SelectedProvider.Provider;
+        if (!TryBuildCredential(provider, out var credential, out var error))
+        {
+            PricingStatusIsError = true;
+            PricingStatusMessage = error;
+            return;
+        }
+
+        IsRefreshingPricing = true;
+        PricingStatusIsError = false;
+        PricingStatusMessage = $"Mengambil harga & stok live dari {provider.DisplayName}…";
+        try
+        {
+            var quotes = await provider.GetLivePricingAsync(credential).ConfigureAwait(true);
+            var byKey = quotes
+                .Where(q => !string.IsNullOrWhiteSpace(q.ComputeOptionKey))
+                .GroupBy(q => q.ComputeOptionKey, StringComparer.OrdinalIgnoreCase)
+                .ToDictionary(g => g.Key, g => g.First(), StringComparer.OrdinalIgnoreCase);
+
+            var updated = 0;
+            foreach (var item in GpuFamilies.SelectMany(f => f.Options))
+            {
+                if (!byKey.TryGetValue(item.Option.Key, out var quote)) continue;
+                item.ApplyLiveQuote(quote);
+                updated++;
+            }
+
+            _hasLiveQuotes = updated > 0;
+            PricingStatusIsError = false;
+            PricingStatusMessage = updated > 0
+                ? $"Harga & stok live diperbarui dari {provider.DisplayName} ({updated} GPU) pukul {DateTime.Now:HH:mm}."
+                : $"Tidak ada data harga live dari {provider.DisplayName}; memakai estimasi statis.";
+            OnPropertyChanged(nameof(PricingStatusBrush));
+            OnPropertyChanged(nameof(HematPresetSubtitle));
+            OnPropertyChanged(nameof(CepatPresetSubtitle));
+        }
+        catch (Exception ex)
+        {
+            PricingStatusIsError = true;
+            PricingStatusMessage = $"Gagal memperbarui harga & stok: {ex.Message}";
+        }
+        finally
+        {
+            IsRefreshingPricing = false;
+        }
+    }
 
     void SyncGpuSelection(string? selectedKey)
     {
@@ -407,12 +618,19 @@ public sealed partial class MainViewModel : ObservableObject
 
             foreach (var group in ComputeOptions.GroupBy(o => string.IsNullOrWhiteSpace(o.FamilyKey) ? "gpu" : o.FamilyKey))
             {
+                var familyKey = group.Key;
                 var title = group.First().FamilyTitle;
                 if (string.IsNullOrWhiteSpace(title))
-                    title = group.Key;
+                    title = familyKey;
+                var badge = string.Equals(familyKey, "sm_120", StringComparison.OrdinalIgnoreCase) ||
+                            string.Equals(familyKey, "sm120", StringComparison.OrdinalIgnoreCase)
+                    ? "sm_120"
+                    : "sm_89";
                 GpuFamilies.Add(new GpuFamilyGroup
                 {
+                    FamilyKey = familyKey,
                     Title = title,
+                    Subtitle = $"engine {badge} · TensorRT baked di image",
                     Options = group.Select(o => new GpuOptionItem(o, SelectGpuOption)).ToList(),
                 });
             }
@@ -425,6 +643,10 @@ public sealed partial class MainViewModel : ObservableObject
         finally { _suppressComputePreferred = false; }
         SyncGpuSelection(selected?.Key);
         UpdateComputePriceText();
+        OnPropertyChanged(nameof(IsHematPresetSelected));
+        OnPropertyChanged(nameof(IsCepatPresetSelected));
+        OnPropertyChanged(nameof(HematPresetSubtitle));
+        OnPropertyChanged(nameof(CepatPresetSubtitle));
     }
 
     void UpdateComputePriceText()
@@ -552,6 +774,12 @@ public sealed partial class MainViewModel : ObservableObject
         if (SelectedComputeOption is null)
         {
             SetError("Opsi GPU belum dipilih.");
+            return;
+        }
+        var gpuItem = FindGpuItem(SelectedComputeOption.Key);
+        if (gpuItem is { CanSelect: false })
+        {
+            SetError("GPU yang dipilih sedang tidak tersedia (stok habis). Pilih GPU lain terlebih dahulu.");
             return;
         }
 

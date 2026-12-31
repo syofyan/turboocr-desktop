@@ -15,6 +15,7 @@ public interface ICloudProvider
     IReadOnlyList<ComputeOption> ComputeOptions { get; }
 
     Task ValidateCredentialsAsync(ProviderCredential credential, CancellationToken ct = default);
+    Task<IReadOnlyList<ComputePriceQuote>> GetLivePricingAsync(ProviderCredential credential, CancellationToken ct = default);
     Task<CloudWorkspace> CreateWorkspaceAsync(ProviderCredential credential, WorkspaceSpec spec, CancellationToken ct = default);
     Task<CloudWorkspace?> GetWorkspaceAsync(ProviderCredential credential, string workspaceId, CancellationToken ct = default);
     Task StartWorkspaceAsync(ProviderCredential credential, string workspaceId, CancellationToken ct = default);

@@ -316,8 +316,8 @@ public class SaladCloudProviderTests
                 ("sm89-4090", "sm_89", "24 GB VRAM", 0.25),
             },
             provider.ComputeOptions.Select(o => (o.Key, o.FamilyKey, o.Subtitle, o.PricePerHour)));
-        Assert.Contains(provider.ComputeOptions, o => o.FamilyTitle == "sm_120 · Blackwell");
-        Assert.Contains(provider.ComputeOptions, o => o.FamilyTitle == "sm_89 · Ada");
+        Assert.Contains(provider.ComputeOptions, o => o.FamilyTitle == "Blackwell · sm_120");
+        Assert.Contains(provider.ComputeOptions, o => o.FamilyTitle == "Ada · sm_89");
         Assert.Single(provider.ComputeOptions, o => o.IsRecommended);
         Assert.Equal("sm120-5090", provider.ComputeOptions.Single(o => o.IsRecommended).Key);
         Assert.All(provider.ComputeOptions, o => Assert.False(string.IsNullOrWhiteSpace(o.FamilyTitle)));
@@ -366,6 +366,50 @@ public class SaladCloudProviderTests
         using var doc = JsonDocument.Parse(createBody!);
         Assert.Equal("cls-5060ti",
             doc.RootElement.GetProperty("container").GetProperty("resources").GetProperty("gpu_classes")[0].GetString());
+    }
+
+    [Fact]
+    public async Task GetLivePricing_UsesCatalogPricesAndAvailabilityCounts()
+    {
+        var availabilityBodies = new List<string>();
+        var http = new FakeHttp((req, _) =>
+        {
+            var path = req.RequestUri!.AbsolutePath;
+            if (req.Method == HttpMethod.Get && path.EndsWith("/gpu-classes"))
+            {
+                return FakeHttp.Json("""
+                {"items":[
+                  {"id":"cls-5090","name":"RTX 5090 (32 GB)","prices":[{"priority":"low","price":"0.41"}]},
+                  {"id":"cls-4090","name":"RTX 4090 (24 GB)","prices":[{"priority":"low","price":"0.27"}]}
+                ]}
+                """);
+            }
+            if (req.Method == HttpMethod.Post && path.EndsWith("/availability/sce-gpu-availability"))
+            {
+                var body = req.Content!.ReadAsStringAsync().GetAwaiter().GetResult();
+                availabilityBodies.Add(body);
+                return body.Contains("cls-5090")
+                    ? FakeHttp.Json("{\"available_gpu_low\":25}")
+                    : FakeHttp.Json("{\"available_gpu_low\":0}");
+            }
+            return FakeHttp.Text("unexpected " + req.Method + " " + path, HttpStatusCode.NotFound);
+        });
+        var provider = new SaladCloudProvider(new HttpClient(http), Base, (_, _) => Task.CompletedTask);
+
+        var quotes = await provider.GetLivePricingAsync(Cred());
+
+        var q5090 = quotes.Single(q => q.ComputeOptionKey == "sm120-5090");
+        Assert.Equal(0.41, q5090.PricePerHour, 3);
+        Assert.Equal("HIGH", q5090.Availability);
+        Assert.True(q5090.Available);
+        var q4090 = quotes.Single(q => q.ComputeOptionKey == "sm89-4090");
+        Assert.Equal(0.27, q4090.PricePerHour, 3);
+        Assert.Equal("NONE", q4090.Availability);
+        Assert.False(q4090.Available);
+        Assert.Equal(2, availabilityBodies.Count);
+        Assert.Contains(availabilityBodies, b => b.Contains("cls-5090") && b.Contains("country_codes") && b.Contains("\"us\""));
+        Assert.All(http.Requests.Where(r => r.Method == HttpMethod.Post),
+            r => Assert.Equal("salad-secret", r.Headers.GetValues("Salad-Api-Key").Single()));
     }
 
     [Fact]

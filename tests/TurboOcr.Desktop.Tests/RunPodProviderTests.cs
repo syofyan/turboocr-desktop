@@ -263,8 +263,8 @@ public class RunPodProviderTests
                 ("sm89-ada6000", "sm_89", "48 GB VRAM", 1.09),
             },
             provider.ComputeOptions.Select(o => (o.Key, o.FamilyKey, o.Subtitle, o.PricePerHour)));
-        Assert.Equal(3, provider.ComputeOptions.Count(o => o.FamilyTitle == "sm_120 · Blackwell"));
-        Assert.Equal(3, provider.ComputeOptions.Count(o => o.FamilyTitle == "sm_89 · Ada"));
+        Assert.Equal(3, provider.ComputeOptions.Count(o => o.FamilyTitle == "Blackwell · sm_120"));
+        Assert.Equal(3, provider.ComputeOptions.Count(o => o.FamilyTitle == "Ada · sm_89"));
         Assert.Single(provider.ComputeOptions, o => o.IsRecommended && o.Key == "sm120-5090");
     }
 
@@ -302,6 +302,42 @@ public class RunPodProviderTests
 
         using var doc = JsonDocument.Parse(body!);
         Assert.Equal(expectedGpuId, doc.RootElement.GetProperty("gpu").GetProperty("id").GetString());
+    }
+
+    [Fact]
+    public async Task GetLivePricing_ParsesCatalogPriceAvailabilityAndSecureFlag()
+    {
+        var http = new FakeHttp((req, _) =>
+        {
+            if (req.Method == HttpMethod.Get && req.RequestUri!.AbsolutePath == "/v2/catalog/gpus")
+            {
+                return FakeHttp.Json("""
+                {"gpus":[
+                  {"id":"NVIDIA GeForce RTX 5090","secure":true,"availability":"HIGH","price":{"secure":1.55}},
+                  {"id":"NVIDIA GeForce RTX 4090","secure":true,"availability":"NONE","price":{"secure":0.95}},
+                  {"id":"NVIDIA RTX PRO 4000 Blackwell","secure":false,"availability":"HIGH","price":{"secure":0.60}}
+                ]}
+                """);
+            }
+            return FakeHttp.Text("unexpected", HttpStatusCode.NotFound);
+        });
+        var provider = new RunPodProvider(new HttpClient(http), Base);
+
+        var quotes = await provider.GetLivePricingAsync(Cred());
+
+        var q5090 = quotes.Single(q => q.ComputeOptionKey == "sm120-5090");
+        Assert.Equal(1.55, q5090.PricePerHour, 3);
+        Assert.Equal("HIGH", q5090.Availability);
+        Assert.True(q5090.Available);
+        var q4090 = quotes.Single(q => q.ComputeOptionKey == "sm89-4090");
+        Assert.Equal(0.95, q4090.PricePerHour, 3);
+        Assert.Equal("NONE", q4090.Availability);
+        Assert.False(q4090.Available);
+        var qPro = quotes.Single(q => q.ComputeOptionKey == "sm120-pro4000");
+        Assert.Equal("NONE", qPro.Availability);
+        Assert.False(qPro.Available);
+        Assert.Equal("Bearer", http.Requests[0].Headers.Authorization!.Scheme);
+        Assert.Contains("include=AVAILABILITY", http.Requests[0].RequestUri!.Query);
     }
 
     [Fact]

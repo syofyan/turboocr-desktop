@@ -30,8 +30,8 @@ public sealed class SaladCloudProvider : ICloudProvider
         ["sm89-4090"] = "RTX 4090 (24 GB)",
     };
 
-    const string FamilyBlackwell = "sm_120 · Blackwell";
-    const string FamilyAda = "sm_89 · Ada";
+    const string FamilyBlackwell = "Blackwell · sm_120";
+    const string FamilyAda = "Ada · sm_89";
 
     static readonly IReadOnlyList<ComputeOption> Options = new[]
     {
@@ -117,6 +117,56 @@ public sealed class SaladCloudProvider : ICloudProvider
         using var resp = await _http.SendAsync(req, ct).ConfigureAwait(false);
         if (!resp.IsSuccessStatusCode)
             throw await ErrorAsync(resp, ct).ConfigureAwait(false);
+    }
+
+    public async Task<IReadOnlyList<ComputePriceQuote>> GetLivePricingAsync(ProviderCredential credential, CancellationToken ct = default)
+    {
+        EnsureCredential(credential);
+        var catalog = await GetCatalogAsync(credential, forceRefresh: true, ct).ConfigureAwait(false);
+        var countries = NormalizeCountries(credential.CountryCodes);
+        var priority = NormalizePriority(credential.Priority);
+        var fetchedAt = DateTimeOffset.UtcNow;
+
+        var tasks = Options
+            .Where(o => GpuClassNames.ContainsKey(o.Key))
+            .Select(async option =>
+            {
+                var className = GpuClassNames[option.Key];
+                if (!catalog.ByName.TryGetValue(className, out var info))
+                    return null;
+
+                var price = info.Prices.TryGetValue(priority, out var p) ? p : option.PricePerHour;
+                var body = new Dictionary<string, object?> { ["gpu_classes"] = new[] { info.Id } };
+                if (countries.Count > 0) body["country_codes"] = countries;
+
+                using var req = NewRequest(HttpMethod.Post,
+                    OrgPath(credential, "/availability/sce-gpu-availability"), credential,
+                    JsonSerializer.Serialize(body));
+                using var resp = await _http.SendAsync(req, ct).ConfigureAwait(false);
+                if (!resp.IsSuccessStatusCode)
+                    throw await ErrorAsync(resp, ct).ConfigureAwait(false);
+                var text = await resp.Content.ReadAsStringAsync(ct).ConfigureAwait(false);
+                using var doc = JsonDocument.Parse(text);
+                var count = 0;
+                if (doc.RootElement.TryGetProperty(AvailabilityField(priority), out var countEl) &&
+                    countEl.ValueKind == JsonValueKind.Number)
+                    countEl.TryGetInt32(out count);
+
+                var availability = count >= 20 ? "HIGH" : count >= 10 ? "MEDIUM" : count >= 1 ? "LOW" : "NONE";
+                return new ComputePriceQuote
+                {
+                    ComputeOptionKey = option.Key,
+                    GpuId = info.Id,
+                    PricePerHour = price,
+                    Availability = availability,
+                    Available = count > 0,
+                    FetchedAt = fetchedAt,
+                };
+            })
+            .ToArray();
+
+        var results = await Task.WhenAll(tasks).ConfigureAwait(false);
+        return results.Where(q => q != null).Select(q => q!).ToList();
     }
 
     public async Task<CloudWorkspace> CreateWorkspaceAsync(ProviderCredential credential, WorkspaceSpec spec, CancellationToken ct = default)
@@ -464,6 +514,14 @@ public sealed class SaladCloudProvider : ICloudProvider
         var p = (priority ?? "").Trim().ToLowerInvariant();
         return p is "high" or "medium" or "low" or "batch" ? p : DefaultPriority;
     }
+
+    static string AvailabilityField(string priority) => priority switch
+    {
+        "high" => "available_gpu_high",
+        "medium" => "available_gpu_medium",
+        "low" => "available_gpu_low",
+        _ => "available_gpu_batch",
+    };
 
     static void EnsureCredential(ProviderCredential credential)
     {

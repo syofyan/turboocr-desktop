@@ -26,6 +26,17 @@ public sealed class ComputeOption
     public bool IsRecommended { get; init; }
 }
 
+/// <summary>Harga live + ketersediaan satu ComputeOption dari katalog provider.</summary>
+public sealed class ComputePriceQuote
+{
+    public string ComputeOptionKey { get; init; } = "";
+    public string GpuId { get; init; } = "";
+    public double PricePerHour { get; init; }
+    public string Availability { get; init; } = "";
+    public bool Available { get; init; }
+    public DateTimeOffset FetchedAt { get; init; } = DateTimeOffset.UtcNow;
+}
+
 /// <summary>Kredensial + konteks provider (RunPod: apiKey; SaladCloud: apiKey + org + project + country codes).</summary>
 public sealed class ProviderCredential
 {
