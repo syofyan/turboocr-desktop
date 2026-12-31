@@ -36,8 +36,10 @@ public sealed class OcrOutputLayout
     static string PathFor(string root, string relativePdfPath, string extension)
     {
         var normalized = (relativePdfPath ?? "").Replace('\\', '/');
-        if (normalized.EndsWith(".pdf", StringComparison.OrdinalIgnoreCase))
-            normalized = normalized[..^4];
+        var lastSlash = normalized.LastIndexOf('/');
+        var lastDot = normalized.LastIndexOf('.');
+        if (lastDot > lastSlash + 1)
+            normalized = normalized[..lastDot];
         var parts = normalized.Split('/', StringSplitOptions.RemoveEmptyEntries);
         if (parts.Length == 0 || parts.Any(p => p is "." or ".."))
             throw new ArgumentException($"Path relatif PDF tidak valid: '{relativePdfPath}'", nameof(relativePdfPath));

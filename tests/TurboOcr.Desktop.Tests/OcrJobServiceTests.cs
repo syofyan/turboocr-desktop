@@ -24,7 +24,9 @@ public class OcrJobServiceTests : IDisposable
         try { Directory.Delete(_root, recursive: true); } catch { }
     }
 
-    void AddPdf(string relative, string content = "%PDF-1.4\n<< /Type /Page >>\n")
+    void AddPdf(string relative, string content = "%PDF-1.4\n<< /Type /Page >>\n") => AddFile(relative, content);
+
+    void AddFile(string relative, string content = "file-bytes")
     {
         var path = Path.Combine(_input, relative);
         Directory.CreateDirectory(Path.GetDirectoryName(path)!);
@@ -150,6 +152,8 @@ public class OcrJobServiceTests : IDisposable
         public List<string> Calls { get; } = new();
         public Func<string, int, CancellationToken, Task<OcrJsonResult>>? JsonHandler { get; set; }
         public Func<string, int, CancellationToken, Task<OcrMarkdownResult>>? MarkdownHandler { get; set; }
+        public Func<string, CancellationToken, Task<OcrJsonResult>>? ImageJsonHandler { get; set; }
+        public Func<string, CancellationToken, Task<OcrMarkdownResult>>? ImageMarkdownHandler { get; set; }
         public int MaxConcurrent { get; private set; }
         int _current;
 
@@ -184,6 +188,30 @@ public class OcrJobServiceTests : IDisposable
 
         public Task<OcrMarkdownResult> RecognizeMarkdownAsync(string pdfPath, int dpi, CancellationToken ct = default) =>
             Track("md", pdfPath, dpi, ct, MarkdownHandler,
+                new OcrMarkdownResult("<table><tr><td>x</td></tr></table>\n", new[] { "<table><tr><td>x</td></tr></table>" }, 1, 1));
+
+        async Task<T> TrackImage<T>(string kind, string imagePath, CancellationToken ct, Func<string, CancellationToken, Task<T>>? handler, T fallback)
+        {
+            lock (Calls) Calls.Add($"{kind}:{Path.GetFileName(imagePath)}");
+            var current = Interlocked.Increment(ref _current);
+            lock (Calls) MaxConcurrent = Math.Max(MaxConcurrent, current);
+            try
+            {
+                await Task.Delay(15, ct);
+                return handler != null ? await handler(imagePath, ct) : fallback;
+            }
+            finally
+            {
+                Interlocked.Decrement(ref _current);
+            }
+        }
+
+        public Task<OcrJsonResult> RecognizeImageJsonAsync(string imagePath, CancellationToken ct = default) =>
+            TrackImage("imgjson", imagePath, ct, ImageJsonHandler,
+                new OcrJsonResult("{\"pages\":[{\"page\":1,\"tables\":[{\"html\":\"<table></table>\"}]}]}", 1, 1, 1));
+
+        public Task<OcrMarkdownResult> RecognizeImageMarkdownAsync(string imagePath, CancellationToken ct = default) =>
+            TrackImage("imgmd", imagePath, ct, ImageMarkdownHandler,
                 new OcrMarkdownResult("<table><tr><td>x</td></tr></table>\n", new[] { "<table><tr><td>x</td></tr></table>" }, 1, 1));
     }
 
@@ -379,7 +407,7 @@ public class OcrJobServiceTests : IDisposable
     public async Task Run_OversizedPdf_IsFailedWithoutUpload_AndValidOnesStillProcess()
     {
         AddPdf("ok.pdf");
-        using (var fs = File.Create(Path.Combine(_input, "big.pdf"))) fs.SetLength(PdfFileDiscovery.MaxPdfBytes + 1);
+        using (var fs = File.Create(Path.Combine(_input, "big.pdf"))) fs.SetLength(InputFileDiscovery.MaxFileBytes + 1);
         var provider = new FakeProvider();
         var factory = new FakeFactory();
         var progress = new ProgressCollector();
@@ -402,7 +430,7 @@ public class OcrJobServiceTests : IDisposable
     [Fact]
     public async Task Run_AllOversized_CreatesNoBox()
     {
-        using (var fs = File.Create(Path.Combine(_input, "big.pdf"))) fs.SetLength(PdfFileDiscovery.MaxPdfBytes + 1);
+        using (var fs = File.Create(Path.Combine(_input, "big.pdf"))) fs.SetLength(InputFileDiscovery.MaxFileBytes + 1);
         var provider = new FakeProvider();
         var factory = new FakeFactory();
         var service = new OcrJobService(factory, (_, _) => Task.CompletedTask);
@@ -528,6 +556,58 @@ public class OcrJobServiceTests : IDisposable
         Assert.Equal(5, summary.SucceededFiles);
         Assert.InRange(factory.Client.MaxConcurrent, 1, 2);
         Assert.Equal(2, factory.Client.MaxConcurrent);
+    }
+
+    [Fact]
+    public async Task Run_ImageFiles_ProcessBothModeViaImageEndpointsAndWriteOutputs()
+    {
+        AddFile("scan.png", "png-bytes");
+        AddFile("sub/photo.jpg", "jpg-bytes");
+        var provider = new FakeProvider();
+        var factory = new FakeFactory();
+        factory.Client.ImageMarkdownHandler = (_, _) =>
+            Task.FromResult(new OcrMarkdownResult("<table></table>\n", new[] { "<table></table>" }, 1, 1));
+        factory.Client.ImageJsonHandler = (_, _) =>
+            Task.FromResult(new OcrJsonResult("{\"pages\":[{\"page\":1,\"tables\":[{\"html\":\"<table></table>\"}]}]}", 1, 1, 1));
+        var progress = new ProgressCollector();
+        var service = new OcrJobService(factory, (_, _) => Task.CompletedTask);
+
+        var summary = await service.RunAsync(BaseRequest(provider, OutputFormat.Both, concurrency: 1, progress: progress, includeSubfolders: true));
+
+        Assert.Null(summary.FatalError);
+        Assert.Equal(2, summary.TotalFiles);
+        Assert.Equal(2, summary.SucceededFiles);
+        Assert.Equal(0, summary.FailedFiles);
+        Assert.Equal(2, summary.TotalPages);
+        Assert.Equal(2, summary.TablePages);
+        Assert.Equal(2, summary.Tables);
+        Assert.Equal(4, progress.Items.Last().TotalRequests);
+        Assert.True(File.Exists(Path.Combine(_output, "json", "scan.json")));
+        Assert.True(File.Exists(Path.Combine(_output, "markdown", "scan.md")));
+        Assert.True(File.Exists(Path.Combine(_output, "json", "sub", "photo.json")));
+        Assert.True(File.Exists(Path.Combine(_output, "markdown", "sub", "photo.md")));
+        Assert.Contains("imgmd:scan.png", factory.Client.Calls);
+        Assert.Contains("imgjson:scan.png", factory.Client.Calls);
+        Assert.Contains("imgmd:photo.jpg", factory.Client.Calls);
+        Assert.Contains("imgjson:photo.jpg", factory.Client.Calls);
+        Assert.DoesNotContain(factory.Client.Calls, c => c.StartsWith("json:") || c.StartsWith("md:"));
+        Assert.Equal("box-1", Assert.Single(provider.Terminated));
+    }
+
+    [Fact]
+    public async Task Run_MixedPdfAndImages_ProcessesAllSupportedFiles()
+    {
+        AddPdf("doc.pdf");
+        AddFile("foto.webp", "webp-bytes");
+        var provider = new FakeProvider();
+        var factory = new FakeFactory();
+        var service = new OcrJobService(factory, (_, _) => Task.CompletedTask);
+
+        var summary = await service.RunAsync(BaseRequest(provider, OutputFormat.Json, concurrency: 1));
+
+        Assert.Equal(2, summary.SucceededFiles);
+        Assert.Contains("json:doc.pdf", factory.Client.Calls);
+        Assert.Contains("imgjson:foto.webp", factory.Client.Calls);
     }
 
     [Fact]

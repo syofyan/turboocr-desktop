@@ -4,7 +4,7 @@
         xmlns:domain="using:TurboOcr.Desktop.Domain"
         x:Class="TurboOcr.Desktop.Views.MainWindow"
         x:DataType="vm:MainViewModel"
-        Title="TurboOCR Desktop — OCR Batch PDF Bertabel"
+        Title="TurboOCR Desktop — OCR Batch PDF &amp; Gambar"
         Width="1240" Height="860" MinWidth="1060" MinHeight="680"
         Background="{StaticResource Slate50}">
 
@@ -95,7 +95,7 @@
 
           <!-- ================= PAGE: EKSTRAKSI ================= -->
           <StackPanel IsVisible="{Binding IsExtractPage}" Spacing="18">
-            <Border Classes="card">
+            <Border x:Name="InputDropZone" Classes="card" Classes.dragover="{Binding IsInputDragOver}">
               <StackPanel Spacing="16">
                 <Grid ColumnDefinitions="Auto,*" ColumnSpacing="14">
                   <Border Width="38" Height="38" CornerRadius="10" Background="{StaticResource PrimarySoft}">
@@ -103,19 +103,27 @@
                                HorizontalAlignment="Center" VerticalAlignment="Center" />
                   </Border>
                   <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="4">
-                    <TextBlock Text="Pilih PDF" Classes="h2" />
-                    <TextBlock Classes="muted" Text="Pilih folder berisi PDF; folder hasil terisi otomatis bila masih kosong." TextWrapping="Wrap" />
+                    <TextBlock Text="Pilih Folder" Classes="h2" />
+                    <TextBlock Classes="muted" Text="Pilih folder berisi dokumen PDF atau gambar, atau seret &amp; lepas folder ke kartu ini. Folder hasil terisi otomatis bila masih kosong." TextWrapping="Wrap" />
                   </StackPanel>
                 </Grid>
 
+                <Border Background="{StaticResource PrimarySoft}" BorderBrush="{StaticResource PrimaryBorder}" BorderThickness="1"
+                        CornerRadius="8" Padding="12,8" IsVisible="{Binding IsInputDragOver}">
+                  <TextBlock Text="Lepaskan folder di sini untuk mengisi folder input." Foreground="{StaticResource Primary}"
+                             FontSize="12" FontWeight="SemiBold" />
+                </Border>
+
                 <StackPanel Spacing="8">
-                  <TextBlock Classes="label" Text="Folder input PDF" />
+                  <TextBlock Classes="label" Text="Folder input" />
                   <Grid ColumnDefinitions="*,Auto" ColumnSpacing="10">
                     <TextBox Text="{Binding InputDirectory, Mode=TwoWay}" IsEnabled="{Binding IsNotRunning}"
-                             PlaceholderText="Pilih folder berisi file PDF..." />
+                             PlaceholderText="Pilih atau seret folder ke sini..." />
                     <Button Grid.Column="1" Content="Pilih folder" Command="{Binding BrowseInputCommand}" IsEnabled="{Binding IsNotRunning}" />
                   </Grid>
                   <CheckBox Content="Sertakan subfolder" IsChecked="{Binding IncludeSubfolders, Mode=TwoWay}" IsEnabled="{Binding IsNotRunning}" />
+                  <TextBlock Classes="caption" TextWrapping="Wrap"
+                             Text="Mendukung PDF dan gambar: PNG, JPG/JPEG, WEBP, BMP, TIFF." />
                 </StackPanel>
 
                 <StackPanel Spacing="8">

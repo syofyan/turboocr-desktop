@@ -9,6 +9,8 @@ public interface ITurboOcrClient
     Task<bool> CheckReadyAsync(CancellationToken ct = default);
     Task<OcrJsonResult> RecognizeJsonAsync(string pdfPath, int dpi, CancellationToken ct = default);
     Task<OcrMarkdownResult> RecognizeMarkdownAsync(string pdfPath, int dpi, CancellationToken ct = default);
+    Task<OcrJsonResult> RecognizeImageJsonAsync(string imagePath, CancellationToken ct = default);
+    Task<OcrMarkdownResult> RecognizeImageMarkdownAsync(string imagePath, CancellationToken ct = default);
 }
 
 public interface ITurboOcrClientFactory

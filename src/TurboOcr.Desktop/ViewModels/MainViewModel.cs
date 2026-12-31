@@ -198,6 +198,7 @@ public sealed partial class MainViewModel : ObservableObject
     [ObservableProperty] private bool _isRefreshingTags;
 
     [ObservableProperty] private string _inputDirectory = "";
+    [ObservableProperty] private bool _isInputDragOver;
     [ObservableProperty] private string _outputDirectory = "";
     [ObservableProperty] private bool _includeSubfolders;
     [ObservableProperty] private string _dpiText = "120";
@@ -275,7 +276,7 @@ public sealed partial class MainViewModel : ObservableObject
         AppPage.Provider => "Provider & GPU",
         AppPage.Image => "Image TurboOCR",
         AppPage.About => "Tentang & Kredit",
-        _ => "Ekstraksi PDF",
+        _ => "Ekstraksi",
     };
 
     public string CurrentPageSubtitle => CurrentPage switch
@@ -283,7 +284,7 @@ public sealed partial class MainViewModel : ObservableObject
         AppPage.Provider => "Pilih provider cloud, isi kredensial, dan tentukan GPU yang dipakai.",
         AppPage.Image => "Pilih versi image TurboOCR yang akan dijalankan di box.",
         AppPage.About => "Kredit, privasi, auto-stop, dan lisensi aplikasi.",
-        _ => "Pilih folder PDF, tentukan format hasil, lalu mulai OCR.",
+        _ => "Pilih folder, tentukan format hasil, lalu mulai OCR.",
     };
 
     public string SelectedImageTagDetails
@@ -738,7 +739,7 @@ public sealed partial class MainViewModel : ObservableObject
         }
         if (string.IsNullOrWhiteSpace(InputDirectory) || !Directory.Exists(InputDirectory))
         {
-            SetError("Folder input PDF belum dipilih atau tidak ditemukan.");
+            SetError("Folder input belum dipilih atau tidak ditemukan.");
             return;
         }
         if (string.IsNullOrWhiteSpace(OutputDirectory))

@@ -3,7 +3,7 @@
 [![build](https://github.com/syofyan/turboocr-desktop/actions/workflows/build.yml/badge.svg)](https://github.com/syofyan/turboocr-desktop/actions/workflows/build.yml)
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 
-Aplikasi desktop open source (MIT) untuk **OCR batch dokumen PDF bertabel** sekaligus dengan GPU cloud (SaladCloud / RunPod), tanpa perlu punya GPU atau mesin besar. Pilih folder PDF → pilih format → mulai → dapatkan hasil JSON/Markdown yang mempertahankan tabel dan layout.
+Aplikasi desktop open source (MIT) untuk **OCR batch dokumen PDF dan gambar bertabel** sekaligus dengan GPU cloud (SaladCloud / RunPod), tanpa perlu punya GPU atau mesin besar. Pilih folder → pilih format → mulai → dapatkan hasil JSON/Markdown yang mempertahankan tabel dan layout.
 
 > **Bukan produk resmi TurboOCR.** Proyek ini independen dan **not affiliated with the upstream TurboOCR project**. Lihat [Kredit & atribusi](#kredit--atribusi).
 
@@ -14,11 +14,11 @@ Aplikasi desktop open source (MIT) untuk **OCR batch dokumen PDF bertabel** seka
 ## Fitur
 
 - **UI sederhana dengan sidebar**: halaman **Ekstraksi** (alur utama), **Provider & GPU**, **Image**, dan **Tentang & Kredit**. Pengaturan lanjutan (DPI/concurrency, country codes/priority) dilipat agar tidak mengintimidasi.
-- **Batch PDF**: pilih folder input, opsional sertakan subfolder (rekursif). Folder hasil otomatis disarankan `<folder input>/ocr-output`. Hanya file `.pdf` yang diproses, dengan urutan deterministik.
+- **Batch PDF & gambar**: pilih folder input lewat dialog **atau drag & drop folder** (file yang di-drop juga diterima sebagai folder induknya) ke kartu **Pilih Folder**, opsional sertakan subfolder (rekursif). Folder hasil otomatis disarankan `<folder input>/ocr-output`. File yang diproses: `.pdf`, `.png`, `.jpg`, `.jpeg`, `.webp`, `.bmp`, `.tif`, `.tiff` (urutan deterministik; ekstensi lain diabaikan).
 - **Output fleksibel**:
-  - **JSON** — `POST /ocr/pdf?mode=ocr&layout=1&tables=1&dpi=120` (teks + confidence + bounding box + layout + tabel HTML).
-  - **Markdown** — `POST /ocr/pdf?markdown=1&as_pages=1&dpi=120&mode=ocr` (HTML `<table>` langsung dari server; bukan konversi dari JSON).
-  - **Keduanya** — 2 request per PDF (Markdown lalu JSON+layout+tables); perkiraan waktu bisa mendekati 2×.
+  - **JSON** — PDF: `POST /ocr/pdf?mode=ocr&layout=1&tables=1&dpi=120` (teks + confidence + bounding box + layout + tabel HTML). Gambar: `POST /ocr/raw?layout=1&tables=1` dengan `Content-Type` sesuai format gambar; respons satu halaman dinormalisasi ke envelope `{"pages":[{...}]}` agar bentuk output sama dengan PDF.
+  - **Markdown** — PDF: `POST /ocr/pdf?markdown=1&as_pages=1&dpi=120&mode=ocr`. Gambar: `POST /ocr/markdown?embed=1` (respons `text/markdown` langsung, tabel HTML `<table>` dari server; bukan konversi dari JSON).
+  - **Keduanya** — 2 request per file (Markdown lalu JSON+layout+tables); perkiraan waktu bisa mendekati 2×.
 - **Struktur output rapi**: subfolder `json/` dan/atau `markdown/` di folder hasil; struktur subfolder input dipertahankan.
 - **Provider GPU cloud** dengan pola adapter yang sama:
   - **SaladCloud** (Container Group): start/stop lewat API, container group dihapus setelah batch.
@@ -109,7 +109,7 @@ Angka di atas hanya perkiraan; provisioning bisa lebih lama tergantung region/ke
 
 ## Batasan (v0.1)
 
-- **Hanya PDF**, maksimal **50 MB per file**. Bukan input gambar/Word/Excel.
+- **Input PDF atau gambar** (PNG, JPG/JPEG, WEBP, BMP, TIFF), maksimal **50 MB per file**. Gambar dihitung 1 halaman; bukan input Word/Excel.
 - **Pure OCR**, bukan ekstraksi field/faktur, tanpa LLM/vLLM/Orchestrator, tanpa template faktur/trust key/LicenseServer.
 - **Tidak ada custom endpoint/URL manual**; v1 selalu membuat box sendiri lewat provider terpilih (belum ada mode memakai box existing dengan input key manual).
 - Output hanya **JSON**, **Markdown**, atau keduanya; tabel pada JSON berbentuk HTML di `tables[].html`; Markdown berisi `<table>` langsung dari server.
@@ -160,7 +160,7 @@ dotnet test tests/TurboOcr.Desktop.Tests/TurboOcr.Desktop.Tests.csproj
 
 Test tidak membutuhkan API key asli maupun jaringan: HTTP di-stub dengan `FakeHttp`, provider/OCR client memakai fake, settings memakai folder temp, dan output ditulis ke folder temp.
 
-Cakupan test utama: kontrak endpoint & retry OCR, parsing JSON/markdown, discovery PDF + guard 50 MB, output layout, katalog tag Docker Hub + fallback semver, settings store + permission `0600`, cost estimator, adapter SaladCloud (probe/env/create/start/cleanup) dan RunPod (payload pod, proxy port 8090, cleanup), `OcrJobService` (auto-stop `finally` dengan delete langsung, both-mode 2 request, warning 0 tabel, error per file, oversize, concurrency, cancel, timeout, cleanup retry + peringatan hapus manual), dan `MainViewModel` (validasi, progres, ringkasan, cancel, shutdown).
+Cakupan test utama: kontrak endpoint & retry OCR (PDF dan gambar `/ocr/raw` & `/ocr/markdown`), parsing JSON/markdown, discovery PDF+gambar + guard 50 MB, output layout, katalog tag Docker Hub + fallback semver, settings store + permission `0600`, cost estimator, adapter SaladCloud (probe/env/create/start/cleanup) dan RunPod (payload pod, proxy port 8090, cleanup), `OcrJobService` (auto-stop `finally` dengan delete langsung, both-mode 2 request, warning 0 tabel, error per file, oversize, concurrency, cancel, timeout, cleanup retry + peringatan hapus manual), dan `MainViewModel` (validasi, progres, ringkasan, cancel, shutdown).
 
 ## Secret scan sebelum push
 

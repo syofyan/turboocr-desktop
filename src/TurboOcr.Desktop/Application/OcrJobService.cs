@@ -79,9 +79,9 @@ public sealed class OcrJobService
     {
         ValidateRequest(request);
         var totalSw = Stopwatch.StartNew();
-        var files = PdfFileDiscovery.Discover(request.InputDirectory, request.IncludeSubfolders);
+        var files = InputFileDiscovery.Discover(request.InputDirectory, request.IncludeSubfolders);
         if (files.Count == 0)
-            return BasicSummary(request, totalSw.Elapsed, "Tidak ada file PDF di folder input.");
+            return BasicSummary(request, totalSw.Elapsed, "Tidak ada file PDF atau gambar yang didukung di folder input.");
 
         var layout = new OcrOutputLayout(request.OutputDirectory, request.Format);
         layout.EnsureDirectories();
@@ -99,10 +99,12 @@ public sealed class OcrJobService
             if (f.IsOversized)
             {
                 oversizedCount++;
-                results[i] = Failed(f, $"Melebihi batas ukuran PDF 50 MB ({f.SizeBytes / 1024.0 / 1024.0:0.0} MB).");
+                results[i] = Failed(f, $"Melebihi batas ukuran file 50 MB ({f.SizeBytes / 1024.0 / 1024.0:0.0} MB).");
                 continue;
             }
-            estimates[i] = await EstimatePagesAsync(f.FullPath, ct).ConfigureAwait(false);
+            estimates[i] = f.Kind == InputFileKind.Image
+                ? 1
+                : await EstimatePagesAsync(f.FullPath, ct).ConfigureAwait(false);
             totalPageUnits += estimates[i] * requestsPerFile;
             totalRequests += requestsPerFile;
         }
@@ -120,7 +122,7 @@ public sealed class OcrJobService
                 ProviderKey = request.Provider.Key,
                 ComputeOptionTitle = request.ComputeOption.Title,
                 PricePerHour = request.ComputeOption.PricePerHour,
-                FatalError = "Tidak ada PDF yang bisa diproses: semua file melebihi batas 50 MB.",
+                FatalError = "Tidak ada file PDF/gambar yang bisa diproses: semua file melebihi batas 50 MB.",
             };
         }
 
@@ -275,7 +277,7 @@ public sealed class OcrJobService
         ITurboOcrClient client,
         OcrOutputLayout layout,
         OcrJobRequest request,
-        PdfFileEntry entry,
+        InputFileEntry entry,
         int pageEstimate,
         RunCounters counters,
         int totalPageUnits,
@@ -303,7 +305,9 @@ public sealed class OcrJobService
         {
             if (request.Format is OutputFormat.Markdown or OutputFormat.Both)
             {
-                var md = await client.RecognizeMarkdownAsync(entry.FullPath, request.Dpi, ct).ConfigureAwait(false);
+                var md = entry.Kind == InputFileKind.Image
+                    ? await client.RecognizeImageMarkdownAsync(entry.FullPath, ct).ConfigureAwait(false)
+                    : await client.RecognizeMarkdownAsync(entry.FullPath, request.Dpi, ct).ConfigureAwait(false);
                 mdPath = layout.MarkdownPathFor(rel);
                 await OcrOutputLayout.WriteTextAsync(mdPath, md.Markdown, ct).ConfigureAwait(false);
                 requests++;
@@ -317,7 +321,9 @@ public sealed class OcrJobService
 
             if (request.Format is OutputFormat.Json or OutputFormat.Both)
             {
-                var json = await client.RecognizeJsonAsync(entry.FullPath, request.Dpi, ct).ConfigureAwait(false);
+                var json = entry.Kind == InputFileKind.Image
+                    ? await client.RecognizeImageJsonAsync(entry.FullPath, ct).ConfigureAwait(false)
+                    : await client.RecognizeJsonAsync(entry.FullPath, request.Dpi, ct).ConfigureAwait(false);
                 jsonPath = layout.JsonPathFor(rel);
                 await OcrOutputLayout.WriteTextAsync(jsonPath, json.RawJson, ct).ConfigureAwait(false);
                 requests++;
@@ -444,7 +450,7 @@ public sealed class OcrJobService
         }
     }
 
-    static OcrFileResult Failed(PdfFileEntry entry, string error) => new()
+    static OcrFileResult Failed(InputFileEntry entry, string error) => new()
     {
         RelativePath = entry.RelativePath,
         FullPath = entry.FullPath,

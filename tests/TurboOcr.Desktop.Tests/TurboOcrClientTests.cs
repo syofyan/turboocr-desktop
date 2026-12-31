@@ -1,5 +1,6 @@
 using System.Net;
 using System.Text;
+using System.Text.Json;
 using TurboOcr.Desktop.Domain;
 using TurboOcr.Desktop.Infrastructure.Ocr;
 using Xunit;
@@ -166,6 +167,70 @@ public class TurboOcrClientTests : IDisposable
         var ex = await Assert.ThrowsAsync<OcrBoxException>(() => client.RecognizeJsonAsync(_pdf, 120));
 
         Assert.Contains("pages", ex.Message);
+    }
+
+    [Fact]
+    public async Task RecognizeImageJsonAsync_UsesRawEndpointContentTypeAndWrapsIntoPagesEnvelope()
+    {
+        var png = Path.Combine(Path.GetTempPath(), $"turbo-ocr-test-{Guid.NewGuid():N}.PNG");
+        File.WriteAllBytes(png, new byte[] { 0x89, 0x50, 0x4E, 0x47 });
+        try
+        {
+            const string raw = """{"results":[{"id":0,"text":"Halo","confidence":0.98,"bounding_box":[[1,1],[2,1],[2,2],[1,2]]}],"layout":[{"id":0,"class":"text"}],"tables":[{"html":"<table></table>"}]}""";
+            var http = new FakeHttp((_, _) => FakeHttp.Json(raw));
+            var client = new HttpTurboOcrClient(new HttpClient(http), "https://box.example", "secret-key", delay: (_, _) => Task.CompletedTask);
+
+            var result = await client.RecognizeImageJsonAsync(png);
+
+            var req = Assert.Single(http.Requests);
+            Assert.Equal(HttpMethod.Post, req.Method);
+            Assert.Equal("https://box.example/ocr/raw?layout=1&tables=1", req.RequestUri!.ToString());
+            Assert.Equal("image/png", req.Content!.Headers.ContentType!.MediaType);
+            Assert.Equal("Bearer", req.Headers.Authorization!.Scheme);
+            Assert.Equal("secret-key", req.Headers.Authorization!.Parameter);
+            Assert.Equal(1, result.PageCount);
+            Assert.Equal(1, result.TablePageCount);
+            Assert.Equal(1, result.TableCount);
+            using var doc = JsonDocument.Parse(result.RawJson);
+            var page = doc.RootElement.GetProperty("pages")[0];
+            Assert.Equal("Halo", page.GetProperty("results")[0].GetProperty("text").GetString());
+            Assert.Equal(1, page.GetProperty("tables").GetArrayLength());
+        }
+        finally
+        {
+            File.Delete(png);
+        }
+    }
+
+    [Theory]
+    [InlineData(".jpg", "image/jpeg")]
+    [InlineData(".jpeg", "image/jpeg")]
+    [InlineData(".png", "image/png")]
+    [InlineData(".webp", "image/webp")]
+    [InlineData(".bmp", "image/bmp")]
+    [InlineData(".tiff", "image/tiff")]
+    public async Task RecognizeImageMarkdownAsync_UsesMarkdownEndpointAndMatchesImageContentType(string ext, string mediaType)
+    {
+        var image = Path.Combine(Path.GetTempPath(), $"turbo-ocr-test-{Guid.NewGuid():N}{ext}");
+        File.WriteAllBytes(image, new byte[] { 1, 2, 3 });
+        try
+        {
+            var http = new FakeHttp((_, _) => FakeHttp.Text("<table><tr><td>x</td></tr></table>\n", HttpStatusCode.OK, "text/markdown"));
+            var client = new HttpTurboOcrClient(new HttpClient(http), "https://box.example", "secret-key", delay: (_, _) => Task.CompletedTask);
+
+            var result = await client.RecognizeImageMarkdownAsync(image);
+
+            var req = Assert.Single(http.Requests);
+            Assert.Equal("https://box.example/ocr/markdown?embed=1", req.RequestUri!.ToString());
+            Assert.Equal(mediaType, req.Content!.Headers.ContentType!.MediaType);
+            Assert.Equal(1, result.PageCount);
+            Assert.Equal(1, result.TablePageCount);
+            Assert.Contains("<table>", result.Markdown);
+        }
+        finally
+        {
+            File.Delete(image);
+        }
     }
 
     [Fact]

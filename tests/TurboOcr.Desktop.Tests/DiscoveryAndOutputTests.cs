@@ -31,7 +31,7 @@ public class DiscoveryAndOutputTests : IDisposable
         Touch("note.txt");
         Touch("sub/c.pdf");
 
-        var files = PdfFileDiscovery.Discover(_root, includeSubfolders: false, maxBytes: 1024);
+        var files = InputFileDiscovery.Discover(_root, includeSubfolders: false, maxBytes: 1024);
 
         Assert.Equal(new[] { "a.pdf", "b.PDF" }, files.Select(f => f.RelativePath));
         Assert.All(files, f => Assert.False(f.IsOversized));
@@ -44,19 +44,48 @@ public class DiscoveryAndOutputTests : IDisposable
         Touch("sub/c.pdf");
         Touch("sub/deep/d.pdf");
 
-        var files = PdfFileDiscovery.Discover(_root, includeSubfolders: true, maxBytes: 1024);
+        var files = InputFileDiscovery.Discover(_root, includeSubfolders: true, maxBytes: 1024);
 
         Assert.Equal(new[] { "a.pdf", "sub/c.pdf", "sub/deep/d.pdf" }, files.Select(f => f.RelativePath));
     }
 
     [Fact]
+    public void Discover_IncludesImagesAndPdfWithKindsAndCaseInsensitiveExtensions()
+    {
+        Touch("doc.pdf");
+        Touch("scan.PNG");
+        Touch("photo.jpg");
+        Touch("sub/flyer.JPEG");
+        Touch("notes.txt");
+        Touch("archive.zip");
+
+        var files = InputFileDiscovery.Discover(_root, includeSubfolders: true, maxBytes: 1024);
+
+        Assert.Equal(new[] { "doc.pdf", "photo.jpg", "scan.PNG", "sub/flyer.JPEG" }, files.Select(f => f.RelativePath));
+        Assert.Equal(InputFileKind.Pdf, files.Single(f => f.RelativePath == "doc.pdf").Kind);
+        Assert.All(files.Where(f => f.RelativePath != "doc.pdf"), f => Assert.Equal(InputFileKind.Image, f.Kind));
+    }
+
+    [Fact]
+    public void Discover_SupportsAllDocumentedImageExtensions()
+    {
+        foreach (var ext in new[] { ".png", ".jpg", ".jpeg", ".webp", ".bmp", ".tif", ".tiff" })
+            Touch("img" + ext);
+
+        var files = InputFileDiscovery.Discover(_root, includeSubfolders: false, maxBytes: 1024);
+
+        Assert.Equal(7, files.Count);
+        Assert.All(files, f => Assert.Equal(InputFileKind.Image, f.Kind));
+    }
+
+    [Fact]
     public void Discover_MarksFilesOver50MbLimitAsOversized()
     {
-        const long max = PdfFileDiscovery.MaxPdfBytes;
+        const long max = InputFileDiscovery.MaxFileBytes;
         Touch("ok.pdf");
         using (var fs = File.Create(Path.Combine(_root, "big.pdf"))) fs.SetLength(max + 1);
 
-        var files = PdfFileDiscovery.Discover(_root, includeSubfolders: false);
+        var files = InputFileDiscovery.Discover(_root, includeSubfolders: false);
 
         Assert.Equal(50L * 1024 * 1024, max);
         Assert.True(files.Single(f => f.RelativePath == "big.pdf").IsOversized);
@@ -67,7 +96,7 @@ public class DiscoveryAndOutputTests : IDisposable
     public void Discover_MissingDirectory_Throws()
     {
         var missing = Path.Combine(_root, "nope");
-        Assert.Throws<DirectoryNotFoundException>(() => PdfFileDiscovery.Discover(missing, includeSubfolders: false));
+        Assert.Throws<DirectoryNotFoundException>(() => InputFileDiscovery.Discover(missing, includeSubfolders: false));
     }
 
     [Fact]
@@ -94,6 +123,16 @@ public class DiscoveryAndOutputTests : IDisposable
 
         Assert.True(Directory.Exists(Path.Combine(_root, "json")));
         Assert.False(Directory.Exists(Path.Combine(_root, "markdown")));
+    }
+
+    [Fact]
+    public void OutputLayout_ImagePath_ReplacesImageExtension()
+    {
+        var layout = new OcrOutputLayout(_root, OutputFormat.Both);
+        layout.EnsureDirectories();
+
+        Assert.Equal(Path.Combine(_root, "json", "sub", "photo.json"), layout.JsonPathFor("sub/photo.png"));
+        Assert.Equal(Path.Combine(_root, "markdown", "sub", "photo.md"), layout.MarkdownPathFor("sub/photo.PNG"));
     }
 
     [Fact]

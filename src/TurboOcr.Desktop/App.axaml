@@ -43,6 +43,12 @@
       <Setter Property="BoxShadow" Value="0 1 3 0 #120F172A" />
     </Style>
 
+    <Style Selector="Border.card.dragover">
+      <Setter Property="BorderBrush" Value="{StaticResource Primary}" />
+      <Setter Property="BorderThickness" Value="1.5" />
+      <Setter Property="Background" Value="{StaticResource PrimarySoft}" />
+    </Style>
+
     <Style Selector="Border.soft">
       <Setter Property="Background" Value="{StaticResource Slate50}" />
       <Setter Property="BorderBrush" Value="{StaticResource Slate200}" />

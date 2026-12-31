@@ -1,6 +1,7 @@
 using System.Net;
 using System.Net.Http.Headers;
 using System.Text.Json;
+using System.Text.Json.Nodes;
 using TurboOcr.Desktop.Application.Ports;
 using TurboOcr.Desktop.Domain;
 
@@ -64,6 +65,7 @@ public sealed class HttpTurboOcrClient : ITurboOcrClient
         SendWithRetryAsync(
             pdfPath,
             $"/ocr/pdf?mode=ocr&layout=1&tables=1&dpi={dpi}",
+            "application/pdf",
             ParseJsonResponse,
             ct);
 
@@ -71,8 +73,36 @@ public sealed class HttpTurboOcrClient : ITurboOcrClient
         SendWithRetryAsync(
             pdfPath,
             $"/ocr/pdf?markdown=1&as_pages=1&dpi={dpi}&mode=ocr",
+            "application/pdf",
             ParseMarkdownResponse,
             ct);
+
+    public Task<OcrJsonResult> RecognizeImageJsonAsync(string imagePath, CancellationToken ct = default) =>
+        SendWithRetryAsync(
+            imagePath,
+            "/ocr/raw?layout=1&tables=1",
+            ContentTypeForImage(imagePath),
+            ParseImageJsonResponse,
+            ct);
+
+    public Task<OcrMarkdownResult> RecognizeImageMarkdownAsync(string imagePath, CancellationToken ct = default) =>
+        SendWithRetryAsync(
+            imagePath,
+            "/ocr/markdown?embed=1",
+            ContentTypeForImage(imagePath),
+            ParseImageMarkdownResponse,
+            ct);
+
+    static string ContentTypeForImage(string imagePath) =>
+        Path.GetExtension(imagePath).ToLowerInvariant() switch
+        {
+            ".png" => "image/png",
+            ".jpg" or ".jpeg" => "image/jpeg",
+            ".webp" => "image/webp",
+            ".bmp" => "image/bmp",
+            ".tif" or ".tiff" => "image/tiff",
+            _ => "application/octet-stream",
+        };
 
     async Task<bool> CheckHealthAsync(string path, CancellationToken ct)
     {
@@ -94,7 +124,7 @@ public sealed class HttpTurboOcrClient : ITurboOcrClient
         }
     }
 
-    async Task<T> SendWithRetryAsync<T>(string pdfPath, string relativeUrl, Func<string, T> parse, CancellationToken ct)
+    async Task<T> SendWithRetryAsync<T>(string filePath, string relativeUrl, string contentType, Func<string, T> parse, CancellationToken ct)
     {
         var maxAttempts = Math.Max(1, _options.MaxAttempts);
         for (var attempt = 1; ; attempt++)
@@ -102,7 +132,7 @@ public sealed class HttpTurboOcrClient : ITurboOcrClient
             ct.ThrowIfCancellationRequested();
             using var timeoutCts = CancellationTokenSource.CreateLinkedTokenSource(ct);
             timeoutCts.CancelAfter(_options.RequestTimeout);
-            using var req = NewOcrRequest(relativeUrl, pdfPath);
+            using var req = NewOcrRequest(relativeUrl, filePath, contentType);
             try
             {
                 using var resp = await _http.SendAsync(req, HttpCompletionOption.ResponseContentRead, timeoutCts.Token).ConfigureAwait(false);
@@ -133,16 +163,16 @@ public sealed class HttpTurboOcrClient : ITurboOcrClient
         }
     }
 
-    HttpRequestMessage NewOcrRequest(string relativeUrl, string pdfPath)
+    HttpRequestMessage NewOcrRequest(string relativeUrl, string filePath, string contentType)
     {
         var req = new HttpRequestMessage(HttpMethod.Post, BuildUri(relativeUrl));
         req.Headers.TryAddWithoutValidation("Authorization", "Bearer " + _apiKey);
         foreach (var h in _extraHeaders)
             req.Headers.TryAddWithoutValidation(h.Key, h.Value);
 
-        var stream = new FileStream(pdfPath, FileMode.Open, FileAccess.Read, FileShare.Read);
+        var stream = new FileStream(filePath, FileMode.Open, FileAccess.Read, FileShare.Read);
         var content = new StreamContent(stream);
-        content.Headers.ContentType = new MediaTypeHeaderValue("application/pdf");
+        content.Headers.ContentType = new MediaTypeHeaderValue(contentType);
         req.Content = content;
         return req;
     }
@@ -202,6 +232,49 @@ public sealed class HttpTurboOcrClient : ITurboOcrClient
         {
             throw new OcrBoxException(0, "Respons JSON TurboOCR tidak valid: " + ex.Message);
         }
+    }
+
+    static OcrJsonResult ParseImageJsonResponse(string body)
+    {
+        try
+        {
+            using var doc = JsonDocument.Parse(body);
+            var root = doc.RootElement;
+            if (root.ValueKind != JsonValueKind.Object)
+                throw new OcrBoxException(0, "Respons JSON gambar TurboOCR tidak valid.");
+
+            if (root.TryGetProperty("pages", out var pages) && pages.ValueKind == JsonValueKind.Array)
+                return ParseJsonResponse(body);
+
+            var tablesCount = 0;
+            if (root.TryGetProperty("tables", out var tables) && tables.ValueKind == JsonValueKind.Array)
+                tablesCount = tables.GetArrayLength();
+
+            var pageObject = new JsonObject
+            {
+                ["page"] = 1,
+                ["page_index"] = 0,
+            };
+            foreach (var prop in root.EnumerateObject())
+                pageObject[prop.Name] = JsonNode.Parse(prop.Value.GetRawText());
+
+            var envelope = new JsonObject
+            {
+                ["pages"] = new JsonArray(pageObject),
+            };
+            return new OcrJsonResult(envelope.ToJsonString(), 1, tablesCount > 0 ? 1 : 0, tablesCount);
+        }
+        catch (JsonException ex)
+        {
+            throw new OcrBoxException(0, "Respons JSON gambar TurboOCR tidak valid: " + ex.Message);
+        }
+    }
+
+    static OcrMarkdownResult ParseImageMarkdownResponse(string body)
+    {
+        var markdown = body ?? "";
+        var tablePages = markdown.Contains("<table", StringComparison.OrdinalIgnoreCase) ? 1 : 0;
+        return new OcrMarkdownResult(markdown, new[] { markdown }, 1, tablePages);
     }
 
     static OcrMarkdownResult ParseMarkdownResponse(string body)

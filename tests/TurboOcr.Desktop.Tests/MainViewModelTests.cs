@@ -132,6 +132,12 @@ public class MainViewModelTests : IDisposable
             MarkdownHandler != null
                 ? MarkdownHandler(pdfPath, dpi, ct)
                 : Task.FromResult(new OcrMarkdownResult("<table></table>\n", new[] { "<table></table>" }, 1, 1));
+
+        public Task<OcrJsonResult> RecognizeImageJsonAsync(string imagePath, CancellationToken ct = default) =>
+            RecognizeJsonAsync(imagePath, 0, ct);
+
+        public Task<OcrMarkdownResult> RecognizeImageMarkdownAsync(string imagePath, CancellationToken ct = default) =>
+            RecognizeMarkdownAsync(imagePath, 0, ct);
     }
 
     sealed class VmFakeFactory : ITurboOcrClientFactory
