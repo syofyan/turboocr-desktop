@@ -555,6 +555,37 @@ public class MainViewModelTests : IDisposable
     }
 
     [Fact]
+    public async Task ProgressElapsed_TicksEverySecondWhileJobIsRunning()
+    {
+        AddPdf();
+        var readyStarted = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var (vm, _, _, _, _, _, _) = CreateVm(configureClient: client =>
+        {
+            client.ReadyHandler = async ct =>
+            {
+                readyStarted.TrySetResult();
+                await Task.Delay(Timeout.Infinite, ct);
+                return true;
+            };
+        });
+        FillValidSalad(vm, _input, _output);
+        var startTask = vm.StartOcrCommand.ExecuteAsync(null);
+        await readyStarted.Task;
+        var initial = vm.ProgressText;
+        Assert.StartsWith("0/1 file · 0/2 halaman", initial);
+
+        await Task.Delay(1400);
+
+        var later = vm.ProgressText;
+        Assert.NotEqual(initial, later);
+        Assert.StartsWith("0/1 file · 0/2 halaman", later);
+        Assert.DoesNotContain("00:00", later);
+
+        await vm.ShutdownAsync(TimeSpan.FromSeconds(5));
+        await startTask;
+    }
+
+    [Fact]
     public async Task ShutdownAsync_CancelsActiveJobAndSavesSettings()
     {
         AddPdf();

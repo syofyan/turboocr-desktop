@@ -1,4 +1,5 @@
 using System.Collections.ObjectModel;
+using System.Diagnostics;
 using System.Globalization;
 using Avalonia.Media;
 using CommunityToolkit.Mvvm.ComponentModel;
@@ -155,6 +156,13 @@ public sealed partial class MainViewModel : ObservableObject
     string _preferredComputeKey;
     CancellationTokenSource? _cts;
     Task<OcrJobSummary>? _jobTask;
+    readonly Stopwatch _runStopwatch = new();
+    CancellationTokenSource? _tickerCts;
+    Task? _tickerTask;
+    int _pCompletedFiles;
+    int _pTotalFiles;
+    int _pProcessedUnits;
+    int _pTotalUnits;
     bool _suppressComputePreferred;
     bool _suppressTagPreferred;
     string _lastAutoOutput = "";
@@ -856,6 +864,14 @@ public sealed partial class MainViewModel : ObservableObject
             Progress = CreateProgress(),
         };
 
+        _pCompletedFiles = 0;
+        _pTotalFiles = 0;
+        _pProcessedUnits = 0;
+        _pTotalUnits = 0;
+        _runStopwatch.Restart();
+        _tickerCts = new CancellationTokenSource();
+        _tickerTask = RunElapsedTickerAsync(_tickerCts.Token);
+
         IsRunning = true;
         _jobTask = _jobService.RunAsync(request, _cts.Token);
         try
@@ -877,9 +893,40 @@ public sealed partial class MainViewModel : ObservableObject
         finally
         {
             IsRunning = false;
+            _tickerCts?.Cancel();
+            if (_tickerTask is not null)
+            {
+                try { await _tickerTask.ConfigureAwait(true); }
+                catch { /* ticker berhenti saat dibatalkan */ }
+            }
+            _tickerTask = null;
+            _tickerCts?.Dispose();
+            _tickerCts = null;
             _cts?.Dispose();
             _cts = null;
         }
+    }
+
+    async Task RunElapsedTickerAsync(CancellationToken ct)
+    {
+        try
+        {
+            using var timer = new PeriodicTimer(TimeSpan.FromSeconds(1));
+            while (await timer.WaitForNextTickAsync(ct).ConfigureAwait(true))
+                UpdateProgressText(_runStopwatch.Elapsed);
+        }
+        catch (OperationCanceledException)
+        {
+            // selesai saat job berhenti
+        }
+    }
+
+    void UpdateProgressText(TimeSpan elapsed)
+    {
+        ProgressText =
+            $"{Volatile.Read(ref _pCompletedFiles)}/{Volatile.Read(ref _pTotalFiles)} file · " +
+            $"{Volatile.Read(ref _pProcessedUnits)}/{Volatile.Read(ref _pTotalUnits)} halaman · " +
+            $"{CostEstimator.FormatDuration(elapsed)}";
     }
 
     bool CanStart => !IsRunning;
@@ -920,10 +967,11 @@ public sealed partial class MainViewModel : ObservableObject
 
     void OnProgress(JobProgress progress)
     {
-        ProgressText =
-            $"{progress.CompletedFiles}/{progress.TotalFiles} file · " +
-            $"{progress.ProcessedPageUnits}/{progress.TotalPageUnits} halaman · " +
-            $"{CostEstimator.FormatDuration(progress.Elapsed)}";
+        Volatile.Write(ref _pCompletedFiles, progress.CompletedFiles);
+        Volatile.Write(ref _pTotalFiles, progress.TotalFiles);
+        Volatile.Write(ref _pProcessedUnits, progress.ProcessedPageUnits);
+        Volatile.Write(ref _pTotalUnits, progress.TotalPageUnits);
+        UpdateProgressText(progress.Elapsed);
         PhaseText = string.IsNullOrWhiteSpace(progress.CurrentFile)
             ? progress.Phase
             : $"{progress.Phase} ({progress.CurrentFile})";
