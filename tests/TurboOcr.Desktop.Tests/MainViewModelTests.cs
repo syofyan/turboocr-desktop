@@ -760,6 +760,46 @@ public class MainViewModelTests : IDisposable
     }
 
     [Fact]
+    public void ChangingSaladPriority_AutoRefreshesPricingIncludingSelectedGpuPrice()
+    {
+        var (vm, salad, _, _, _, _, _) = CreateVm();
+        vm.SaladApiKey = "key";
+        vm.SaladOrganization = "org";
+        vm.SaladProject = "default";
+        salad.PricingQuotes = new[]
+        {
+            new ComputePriceQuote { ComputeOptionKey = "sm120-5090", PricePerHour = 0.52, Availability = "HIGH", Available = true },
+            new ComputePriceQuote { ComputeOptionKey = "sm89-4090", PricePerHour = 0.31, Availability = "LOW", Available = true },
+        };
+        // Pilih RTX 4090 dulu supaya terlihat harga GPU terpilih ikut ter-update.
+        vm.GpuFamilies.SelectMany(f => f.Options).Single(o => o.Option.Key == "sm89-4090").SelectCommand.Execute(null);
+        Assert.Equal("$0.25/jam", vm.ActiveGpuPriceText);
+        var activePriceNotifications = 0;
+        vm.PropertyChanged += (_, e) =>
+        {
+            if (e.PropertyName == nameof(MainViewModel.ActiveGpuPriceText)) activePriceNotifications++;
+        };
+
+        vm.SaladPriority = "high";
+
+        Assert.Equal(1, salad.PricingCalls);
+        Assert.Equal("$0.52/jam", vm.GpuFamilies.SelectMany(f => f.Options).Single(o => o.Option.Key == "sm120-5090").PriceText);
+        Assert.Equal("$0.31/jam", vm.ActiveGpuPriceText);
+        Assert.True(activePriceNotifications > 0);
+        Assert.Contains("diperbarui", vm.PricingStatusMessage);
+    }
+
+    [Fact]
+    public void ChangingSaladPriority_WithoutCredentials_DoesNotCallProvider()
+    {
+        var (vm, salad, _, _, _, _, _) = CreateVm();
+
+        vm.SaladPriority = "medium";
+
+        Assert.Equal(0, salad.PricingCalls);
+    }
+
+    [Fact]
     public async Task SelectedImageTagDetails_ShowsDateAndDigestWhenAvailable()
     {
         var (vm, _, _, _, _, tags, _) = CreateVm();

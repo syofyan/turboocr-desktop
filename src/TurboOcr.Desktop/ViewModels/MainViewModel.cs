@@ -189,6 +189,7 @@ public sealed partial class MainViewModel : ObservableObject
     [ObservableProperty] private string _pricingStatusMessage = DefaultPricingNote;
     [ObservableProperty] private bool _pricingStatusIsError;
     bool _hasLiveQuotes;
+    bool _pendingPricingRefresh;
 
     public ObservableCollection<ImageTagInfo> ImageTags { get; } = new();
     [ObservableProperty] private ImageTagInfo? _selectedImageTag;
@@ -467,6 +468,22 @@ public sealed partial class MainViewModel : ObservableObject
         RefreshPricingCommand.NotifyCanExecuteChanged();
     }
 
+    partial void OnSaladPriorityChanged(string value)
+    {
+        if (!IsSaladSelected || IsRunning || !HasSaladCredentials) return;
+        if (IsRefreshingPricing)
+        {
+            _pendingPricingRefresh = true;
+            return;
+        }
+        _ = RefreshPricingAsync();
+    }
+
+    bool HasSaladCredentials =>
+        !string.IsNullOrWhiteSpace(SaladApiKey) &&
+        !string.IsNullOrWhiteSpace(SaladOrganization) &&
+        !string.IsNullOrWhiteSpace(SaladProject);
+
     partial void OnPricingStatusIsErrorChanged(bool value) => OnPropertyChanged(nameof(PricingStatusBrush));
 
     [RelayCommand]
@@ -531,6 +548,12 @@ public sealed partial class MainViewModel : ObservableObject
         finally
         {
             IsRefreshingPricing = false;
+            if (_pendingPricingRefresh)
+            {
+                _pendingPricingRefresh = false;
+                if (IsSaladSelected && !IsRunning && HasSaladCredentials)
+                    _ = RefreshPricingAsync();
+            }
         }
     }
 
