@@ -111,6 +111,7 @@ Pengujian batch menggunakan dataset yang sama untuk setiap GPU:
 | SaladCloud | RTX 5080 16 GB | $0.15/jam | 10:47 | 03:44 | $0.0093 |
 | SaladCloud | RTX 4090 24 GB | $0.16/jam | 10:07 | 02:47 | $0.0074 |
 | SaladCloud | RTX 5090 32 GB | $0.37/jam | 10:01 | ±03:35* | ±$0.02* |
+| RunPod | RTX PRO 4000 Blackwell 24 GB | $0.57/jam | 03:00 | 02:59 | $0.03 |
 | RunPod | RTX PRO 4500 Blackwell 32 GB | $0.72/jam | 04:03 | 04:02 | $0.05 |
 
 \* Pengukuran manual sebelum perbaikan perhitungan durasi tertagih. Estimasi lama saat itu dihitung dari durasi proses ($0.06). Sebelum perbaikan yang sama, RTX 5080 SaladCloud juga sempat mencatat durasi proses 08:08 dengan estimasi lama $0.02.
