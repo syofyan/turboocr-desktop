@@ -7,9 +7,15 @@ Aplikasi desktop open source (MIT) untuk **OCR batch dokumen PDF dan gambar bert
 
 > **Bukan produk resmi TurboOCR.** Proyek ini independen dan **not affiliated with the upstream TurboOCR project**. Lihat [Kredit & atribusi](#kredit--atribusi).
 
-![Preview UI TurboOCR Desktop](docs/screenshot.svg)
+![Halaman Ekstraksi TurboOCR Desktop](docs/screenshot.png)
 
-> Preview di atas adalah ilustrasi layout yang mengikuti `src/TurboOcr.Desktop/Views/MainWindow.axaml`.
+> Tampilan halaman **Ekstraksi** (render UI aktual).
+
+### Tampilan Provider & GPU
+
+![Halaman Provider dan GPU](docs/screenshot-provider.png)
+
+> Tampilan halaman **Provider dan GPU** dengan pilihan GPU per arsitektur (`sm_120` / `sm_89`), preset Standar/Cepat, harga, dan status ketersediaan.
 
 ## Fitur
 

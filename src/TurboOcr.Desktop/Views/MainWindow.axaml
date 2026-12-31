@@ -6,7 +6,7 @@
         x:DataType="vm:MainViewModel"
         Title="TurboOCR Desktop — OCR Batch PDF &amp; Gambar"
         Width="1240" Height="860" MinWidth="1060" MinHeight="680"
-        Background="{StaticResource Slate50}">
+        Background="{StaticResource AppBackground}">
 
   <Grid ColumnDefinitions="240,*">
     <!-- ================= SIDEBAR ================= -->
@@ -104,7 +104,7 @@
                   </Border>
                   <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="4">
                     <TextBlock Text="Pilih Folder" Classes="h2" />
-                    <TextBlock Classes="muted" Text="Pilih folder yang berisi dokumen PDF atau gambar, atau seret dan lepaskan folder ke kartu ini. Folder hasil akan terisi otomatis jika belum dipilih." TextWrapping="Wrap" />
+                    <TextBlock Classes="muted" Text="Pilih folder yang berisi dokumen PDF atau gambar, atau drag dan drop folder tersebut ke area ini. " TextWrapping="Wrap" />
                   </StackPanel>
                 </Grid>
 
@@ -168,7 +168,7 @@
                                  IsEnabled="{Binding IsNotRunning}" VerticalAlignment="Center">
                       <StackPanel Spacing="6" Margin="12,0,0,0" VerticalAlignment="Center">
                         <TextBlock Text="Markdown" FontSize="14" FontWeight="SemiBold" Foreground="{StaticResource Slate900}" />
-                        <TextBlock Text="Tabel HTML langsung dari server" FontSize="12" Foreground="{StaticResource Slate500}"
+                        <TextBlock Text="Markdown berisi HTML jika sumber berupa tabel" FontSize="12" Foreground="{StaticResource Slate500}"
                                    TextWrapping="Wrap" LineHeight="17" />
                       </StackPanel>
                     </RadioButton>
@@ -177,8 +177,8 @@
                     <RadioButton GroupName="format" Classes="option-radio" IsChecked="{Binding IsFormatBoth, Mode=TwoWay}"
                                  IsEnabled="{Binding IsNotRunning}" VerticalAlignment="Center">
                       <StackPanel Spacing="6" Margin="12,0,0,0" VerticalAlignment="Center">
-                        <TextBlock Text="Keduanya" FontSize="14" FontWeight="SemiBold" Foreground="{StaticResource Slate900}" />
-                        <TextBlock Text="Dua permintaan per file, hasil paling lengkap" FontSize="12" Foreground="{StaticResource Slate500}"
+                        <TextBlock Text="JSON &amp; Markdown" FontSize="14" FontWeight="SemiBold" Foreground="{StaticResource Slate900}" />
+                        <TextBlock Text="Dua permintaan per file, 2 file output" FontSize="12" Foreground="{StaticResource Slate500}"
                                    TextWrapping="Wrap" LineHeight="17" />
                       </StackPanel>
                     </RadioButton>

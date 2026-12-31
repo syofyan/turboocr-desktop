@@ -3,33 +3,34 @@
              x:Class="TurboOcr.Desktop.App"
              RequestedThemeVariant="Light">
   <Application.Resources>
-    <SolidColorBrush x:Key="Slate900" Color="#0F172A" />
-    <SolidColorBrush x:Key="Slate800" Color="#1E293B" />
-    <SolidColorBrush x:Key="Slate700" Color="#334155" />
-    <SolidColorBrush x:Key="Slate600" Color="#475569" />
-    <SolidColorBrush x:Key="Slate500" Color="#64748B" />
-    <SolidColorBrush x:Key="Slate400" Color="#94A3B8" />
-    <SolidColorBrush x:Key="Slate300" Color="#CBD5E1" />
-    <SolidColorBrush x:Key="Slate200" Color="#E2E8F0" />
-    <SolidColorBrush x:Key="Slate100" Color="#F1F5F9" />
+    <SolidColorBrush x:Key="AppBackground" Color="#F3F6FB" />
+    <SolidColorBrush x:Key="Slate900" Color="#111827" />
+    <SolidColorBrush x:Key="Slate800" Color="#1F2937" />
+    <SolidColorBrush x:Key="Slate700" Color="#374151" />
+    <SolidColorBrush x:Key="Slate600" Color="#4B5563" />
+    <SolidColorBrush x:Key="Slate500" Color="#6B7280" />
+    <SolidColorBrush x:Key="Slate400" Color="#9CA3AF" />
+    <SolidColorBrush x:Key="Slate300" Color="#D1D5DB" />
+    <SolidColorBrush x:Key="Slate200" Color="#E5E9F0" />
+    <SolidColorBrush x:Key="Slate100" Color="#F1F4F9" />
     <SolidColorBrush x:Key="Slate50" Color="#F8FAFC" />
-    <SolidColorBrush x:Key="Primary" Color="#2563EB" />
-    <SolidColorBrush x:Key="PrimaryHover" Color="#1D4ED8" />
-    <SolidColorBrush x:Key="PrimarySoft" Color="#EFF6FF" />
-    <SolidColorBrush x:Key="PrimaryBorder" Color="#BFDBFE" />
-    <SolidColorBrush x:Key="Success" Color="#059669" />
-    <SolidColorBrush x:Key="SuccessSoft" Color="#D1FAE5" />
-    <SolidColorBrush x:Key="Warning" Color="#B45309" />
-    <SolidColorBrush x:Key="WarningSoft" Color="#FEF3C7" />
-    <SolidColorBrush x:Key="Danger" Color="#DC2626" />
-    <SolidColorBrush x:Key="DangerSoft" Color="#FEE2E2" />
+    <SolidColorBrush x:Key="Primary" Color="#2D6AE3" />
+    <SolidColorBrush x:Key="PrimaryHover" Color="#2357C2" />
+    <SolidColorBrush x:Key="PrimarySoft" Color="#EDF4FF" />
+    <SolidColorBrush x:Key="PrimaryBorder" Color="#C6D9FC" />
+    <SolidColorBrush x:Key="Success" Color="#0B7A5C" />
+    <SolidColorBrush x:Key="SuccessSoft" Color="#E7F7F1" />
+    <SolidColorBrush x:Key="Warning" Color="#A15C00" />
+    <SolidColorBrush x:Key="WarningSoft" Color="#FFF6E5" />
+    <SolidColorBrush x:Key="Danger" Color="#B9382E" />
+    <SolidColorBrush x:Key="DangerSoft" Color="#FDF0EF" />
   </Application.Resources>
 
   <Application.Styles>
     <FluentTheme />
 
     <Style Selector="Window">
-      <Setter Property="Background" Value="{StaticResource Slate50}" />
+      <Setter Property="Background" Value="{StaticResource AppBackground}" />
       <Setter Property="FontFamily" Value="Inter" />
       <Setter Property="FontSize" Value="13" />
     </Style>
@@ -40,7 +41,7 @@
       <Setter Property="BorderThickness" Value="1" />
       <Setter Property="CornerRadius" Value="14" />
       <Setter Property="Padding" Value="22" />
-      <Setter Property="BoxShadow" Value="0 1 3 0 #120F172A" />
+      <Setter Property="BoxShadow" Value="0 1 2 0 #0D111827" />
     </Style>
 
     <Style Selector="Border.card.dragover">
@@ -59,7 +60,7 @@
 
     <Style Selector="Border.warn">
       <Setter Property="Background" Value="{StaticResource WarningSoft}" />
-      <Setter Property="BorderBrush" Value="#FCD34D" />
+      <Setter Property="BorderBrush" Value="#F3D29A" />
       <Setter Property="BorderThickness" Value="1" />
       <Setter Property="CornerRadius" Value="10" />
       <Setter Property="Padding" Value="12,10" />
@@ -67,7 +68,7 @@
 
     <Style Selector="Border.error">
       <Setter Property="Background" Value="{StaticResource DangerSoft}" />
-      <Setter Property="BorderBrush" Value="#FCA5A5" />
+      <Setter Property="BorderBrush" Value="#F2B8B2" />
       <Setter Property="BorderThickness" Value="1" />
       <Setter Property="CornerRadius" Value="10" />
       <Setter Property="Padding" Value="12,10" />
@@ -75,7 +76,7 @@
 
     <Style Selector="Border.success">
       <Setter Property="Background" Value="{StaticResource SuccessSoft}" />
-      <Setter Property="BorderBrush" Value="#6EE7B7" />
+      <Setter Property="BorderBrush" Value="#A9E5D3" />
       <Setter Property="BorderThickness" Value="1" />
       <Setter Property="CornerRadius" Value="10" />
       <Setter Property="Padding" Value="12,10" />
@@ -172,7 +173,7 @@
     <Style Selector="Button.danger">
       <Setter Property="Background" Value="White" />
       <Setter Property="Foreground" Value="{StaticResource Danger}" />
-      <Setter Property="BorderBrush" Value="#FCA5A5" />
+      <Setter Property="BorderBrush" Value="#F2B8B2" />
       <Setter Property="BorderThickness" Value="1" />
       <Setter Property="MinHeight" Value="44" />
       <Setter Property="Padding" Value="20,10" />
