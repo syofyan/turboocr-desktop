@@ -24,7 +24,8 @@ public class MainViewModelTests : IDisposable
         try { Directory.Delete(_root, recursive: true); } catch { }
     }
 
-    void AddPdf(string name = "a.pdf") => File.WriteAllText(Path.Combine(_input, name), "%PDF-1.4\n<< /Type /Page >>\n");
+    void AddPdf(string name = "a.pdf", string content = "%PDF-1.4\n<< /Type /Page >>\n") =>
+        File.WriteAllText(Path.Combine(_input, name), content);
 
     sealed class VmFakeProvider : ICloudProvider
     {
@@ -533,6 +534,26 @@ public class MainViewModelTests : IDisposable
         Assert.Equal(150, store.Saved.Dpi);
         Assert.Equal(4, store.Saved.Concurrency);
         Assert.Equal("v1.0.5", store.Saved.ImageTag);
+    }
+
+    [Fact]
+    public async Task StartCommand_Completed_ProgressPagesUseActualNotEstimatedPages()
+    {
+        // Estimasi heuristik 2 halaman, tetapi server melaporkan 1 halaman aktual.
+        AddPdf("a.pdf", "%PDF-1.4\n<< /Type /Page >>\n<< /Type /Page >>\n");
+        var (vm, _, _, factory, _, _, _) = CreateVm();
+        factory.Client.JsonHandler = (_, _, _) =>
+            Task.FromResult(new OcrJsonResult("{\"pages\":[{\"tables\":[{\"html\":\"<table></table>\"}]}]}", 1, 1, 1));
+        FillValidSalad(vm, _input, _output);
+        vm.IsFormatJson = true;
+
+        await vm.StartOcrCommand.ExecuteAsync(null);
+
+        Assert.False(vm.HasError);
+        Assert.Equal("1/1", vm.ProgressPagesText);
+        Assert.Contains("1/1 halaman", vm.ProgressText);
+        Assert.Equal("1/1", vm.SummaryTablePagesText);
+        Assert.Equal("Hasil: 1 file · 1 berhasil · 0 gagal · 1 halaman · 1 halaman bertabel", vm.SummaryText);
     }
 
     [Fact]

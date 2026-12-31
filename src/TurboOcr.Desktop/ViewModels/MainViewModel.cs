@@ -1073,6 +1073,15 @@ public sealed partial class MainViewModel : ObservableObject
         if (!string.IsNullOrWhiteSpace(summary.FatalError))
             SetError(summary.FatalError);
 
+        // Selesai sukses (atau selesai dengan sebagian file gagal): tampilkan jumlah
+        // halaman aktual dari server, bukan estimasi heuristik awal.
+        if (!summary.Cancelled && string.IsNullOrWhiteSpace(summary.FatalError))
+        {
+            Volatile.Write(ref _pCompletedPages, summary.TotalPages);
+            Volatile.Write(ref _pTotalPages, summary.TotalPages);
+            UpdateProgressText(_lastElapsed);
+        }
+
         SummaryText =
             $"Hasil: {summary.Files.Count} file · {summary.SucceededFiles} berhasil · {summary.FailedFiles} gagal · " +
             $"{summary.TotalPages} halaman · {summary.TablePages} halaman bertabel";
