@@ -98,9 +98,9 @@ Angka pada aplikasi adalah estimasi. Tagihan sebenarnya tetap mengikuti dashboar
 Pengujian batch menggunakan dataset yang sama untuk setiap GPU:
 
 - **Total file:** 449 file
-- **PDF:** 349 file
-- **Gambar:** 100 file (50 PNG, 50 JPG)
-- **Total halaman:** 968 halaman (907 halaman bertabel)
+- **PDF:** 349 file — **259 file mengandung scanned image** (226 full scanned + 33 campuran) dan **90 file native only**. Total 868 halaman PDF: 627 halaman scanned/image, 240 halaman native, 1 halaman kosong.
+- **Gambar:** 100 file (50 PNG, 50 JPG) = 100 halaman.
+- **Total halaman:** 968 halaman (868 halaman PDF + 100 halaman gambar), 907 halaman bertabel.
 - **Hasil:** 449 berhasil, 0 gagal
 - **Pengaturan:** DPI 120, concurrency 12, image `v1.0.5`
 
