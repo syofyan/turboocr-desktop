@@ -147,6 +147,7 @@ public sealed partial class MainViewModel : ObservableObject
     readonly IImageTagService _imageTagService;
     readonly IFolderPicker _folderPicker;
     readonly OcrJobService _jobService;
+    readonly IConfirmDialog _confirmDialog;
 
     AppSettings _settings;
     OutputFormat _format;
@@ -223,12 +224,14 @@ public sealed partial class MainViewModel : ObservableObject
         IEnumerable<ICloudProvider> providers,
         IImageTagService imageTagService,
         IFolderPicker folderPicker,
-        OcrJobService jobService)
+        OcrJobService jobService,
+        IConfirmDialog confirmDialog)
     {
         _settingsStore = settingsStore;
         _imageTagService = imageTagService;
         _folderPicker = folderPicker;
         _jobService = jobService;
+        _confirmDialog = confirmDialog;
         _settings = settingsStore.Load();
 
         Providers = providers.Select(p => new ProviderItem(p)).ToList();
@@ -882,8 +885,17 @@ public sealed partial class MainViewModel : ObservableObject
     bool CanStart => !IsRunning;
 
     [RelayCommand(CanExecute = nameof(CanCancel))]
-    void Cancel()
+    async Task CancelAsync()
     {
+        if (!IsRunning) return;
+
+        var confirmed = await _confirmDialog.ConfirmAsync(
+            "Batalkan Proses?",
+            "Proses OCR sedang berjalan. Jika dibatalkan, box akan dihapus otomatis dan hasil yang belum selesai tidak disimpan.",
+            "Ya, Batalkan",
+            "Kembali").ConfigureAwait(true);
+        if (!confirmed || !IsRunning) return;
+
         try { _cts?.Cancel(); }
         catch { /* already disposed */ }
         PhaseText = "Membatalkan… menghapus box…";

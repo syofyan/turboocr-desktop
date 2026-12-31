@@ -179,8 +179,23 @@ public class MainViewModelTests : IDisposable
         public void Save(AppSettings settings) => Saved = settings;
     }
 
+    sealed class VmFakeConfirmDialog : IConfirmDialog
+    {
+        public bool Result { get; set; } = true;
+        public int Calls { get; private set; }
+        public string LastTitle { get; private set; } = "";
+        public string LastMessage { get; private set; } = "";
+        public Task<bool> ConfirmAsync(string title, string message, string confirmText, string cancelText)
+        {
+            Calls++;
+            LastTitle = title;
+            LastMessage = message;
+            return Task.FromResult(Result);
+        }
+    }
+
     static (MainViewModel Vm, VmFakeProvider Salad, VmFakeProvider RunPod, VmFakeFactory Factory, VmFakePicker Picker, VmFakeTagService Tags, VmFakeStore Store) CreateVm(
-        AppSettings? settings = null, Action<VmFakeClient>? configureClient = null)
+        AppSettings? settings = null, Action<VmFakeClient>? configureClient = null, IConfirmDialog? confirmDialog = null)
     {
         var salad = new VmFakeProvider("salad", "SaladCloud");
         var runpod = new VmFakeProvider("runpod", "RunPod");
@@ -190,7 +205,8 @@ public class MainViewModelTests : IDisposable
         var tags = new VmFakeTagService();
         var store = new VmFakeStore { Initial = settings ?? new AppSettings() };
         var jobService = new OcrJobService(factory, (_, _) => Task.CompletedTask);
-        var vm = new MainViewModel(store, new ICloudProvider[] { salad, runpod }, tags, picker, jobService);
+        var vm = new MainViewModel(store, new ICloudProvider[] { salad, runpod }, tags, picker, jobService,
+            confirmDialog ?? new VmFakeConfirmDialog());
         return (vm, salad, runpod, factory, picker, tags, store);
     }
 
@@ -499,6 +515,43 @@ public class MainViewModelTests : IDisposable
         Assert.Equal("box-1", Assert.Single(salad.Terminated));
         Assert.Contains("Dibatalkan", vm.PhaseText);
         Assert.Contains(vm.Warnings, w => w.Contains("dibatalkan", StringComparison.OrdinalIgnoreCase));
+    }
+
+    [Fact]
+    public async Task CancelCommand_RequiresConfirmationAndDeclineKeepsJobRunning()
+    {
+        AddPdf();
+        var readyStarted = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var confirm = new VmFakeConfirmDialog { Result = false };
+        var (vm, salad, _, _, _, _, _) = CreateVm(confirmDialog: confirm, configureClient: client =>
+        {
+            client.ReadyHandler = async ct =>
+            {
+                readyStarted.TrySetResult();
+                await Task.Delay(Timeout.Infinite, ct);
+                return true;
+            };
+        });
+        FillValidSalad(vm, _input, _output);
+        var startTask = vm.StartOcrCommand.ExecuteAsync(null);
+        await readyStarted.Task;
+
+        vm.CancelCommand.Execute(null);
+
+        Assert.Equal(1, confirm.Calls);
+        Assert.Contains("Batalkan", confirm.LastTitle);
+        Assert.True(vm.IsRunning);
+        Assert.Empty(salad.Terminated);
+
+        // Konfirmasi diterima -> baru proses benar-benar dibatalkan.
+        confirm.Result = true;
+        vm.CancelCommand.Execute(null);
+        await startTask;
+
+        Assert.Equal(2, confirm.Calls);
+        Assert.False(vm.IsRunning);
+        Assert.Equal("box-1", Assert.Single(salad.Terminated));
+        Assert.Contains("Dibatalkan", vm.PhaseText);
     }
 
     [Fact]

@@ -1,0 +1,19 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        x:Class="TurboOcr.Desktop.Views.ConfirmDialog"
+        Width="460" SizeToContent="Height" CanResize="False"
+        WindowStartupLocation="CenterOwner" ShowInTaskbar="False"
+        Background="White" Title="Konfirmasi">
+  <Border Padding="24,22,24,20" Background="White">
+    <StackPanel Spacing="18">
+      <StackPanel Spacing="6">
+        <TextBlock x:Name="TitleText" Classes="h2" Text="Konfirmasi" />
+        <TextBlock x:Name="MessageText" Classes="muted" TextWrapping="Wrap" LineHeight="19" />
+      </StackPanel>
+      <StackPanel Orientation="Horizontal" Spacing="10" HorizontalAlignment="Right">
+        <Button x:Name="CancelButton" Content="Kembali" Click="OnCancelClick" />
+        <Button x:Name="ConfirmButton" Classes="danger" Content="Ya, Batalkan" Click="OnConfirmClick" />
+      </StackPanel>
+    </StackPanel>
+  </Border>
+</Window>

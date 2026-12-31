@@ -234,6 +234,7 @@
       <Setter Property="Foreground" Value="{StaticResource Slate600}" />
       <Setter Property="HorizontalAlignment" Value="Center" />
       <Setter Property="VerticalAlignment" Value="Center" />
+      <Setter Property="Margin" Value="2,4,0,0" />
     </Style>
     <Style Selector="TextBlock.nav-icon-text.active">
       <Setter Property="Foreground" Value="{StaticResource Primary}" />

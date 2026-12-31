@@ -108,7 +108,7 @@
                 <Grid ColumnDefinitions="Auto,*" ColumnSpacing="14">
                   <Border Width="38" Height="38" CornerRadius="10" Background="{StaticResource PrimarySoft}">
                     <TextBlock Text="01" FontSize="12" FontWeight="Bold" Foreground="{StaticResource Primary}"
-                               HorizontalAlignment="Center" VerticalAlignment="Center" />
+                               Margin="0,4,0,0" HorizontalAlignment="Center" VerticalAlignment="Center" />
                   </Border>
                   <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="4">
                     <TextBlock Text="Pilih Folder" Classes="h2" />
@@ -152,7 +152,7 @@
                 <Grid ColumnDefinitions="Auto,*" ColumnSpacing="14">
                   <Border Width="38" Height="38" CornerRadius="10" Background="{StaticResource PrimarySoft}">
                     <TextBlock Text="02" FontSize="12" FontWeight="Bold" Foreground="{StaticResource Primary}"
-                               HorizontalAlignment="Center" VerticalAlignment="Center" />
+                               Margin="0,4,0,0" HorizontalAlignment="Center" VerticalAlignment="Center" />
                   </Border>
                   <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="4">
                     <TextBlock Text="Pilih format hasil" Classes="h2" />
@@ -219,7 +219,7 @@
                 <Grid ColumnDefinitions="Auto,*" ColumnSpacing="14">
                   <Border Width="38" Height="38" CornerRadius="10" Background="{StaticResource PrimarySoft}">
                     <TextBlock Text="03" FontSize="12" FontWeight="Bold" Foreground="{StaticResource Primary}"
-                               HorizontalAlignment="Center" VerticalAlignment="Center" />
+                               Margin="0,4,0,0" HorizontalAlignment="Center" VerticalAlignment="Center" />
                   </Border>
                   <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="4">
                     <TextBlock Text="Mulai OCR" Classes="h2" />
@@ -227,14 +227,14 @@
                   </StackPanel>
                 </Grid>
 
-                <StackPanel Orientation="Horizontal" Spacing="12" Margin="0,4,0,0">
+                <StackPanel Orientation="Horizontal" Spacing="12" Margin="0,4,0,10">
                   <Button Classes="primary" Content="Mulai OCR" Command="{Binding StartOcrCommand}" />
                   <Button Classes="danger" Content="Batalkan" Command="{Binding CancelCommand}" />
                   <TextBlock Text="{Binding PhaseText}" Classes="muted" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
                 </StackPanel>
 
-                <TextBlock Classes="caption" TextWrapping="Wrap"
-                           Text="Saat proses dimulai, PDF dan gambar akan diunggah ke GPU cloud pada provider yang dipilih. Auto-stop wajib: box langsung dihapus secara otomatis setelah selesai, mengalami kesalahan, dibatalkan, atau aplikasi ditutup." />
+                <!-- <TextBlock Classes="caption" TextWrapping="Wrap" Padding="0,4,0,0"
+                           Text="Saat proses dimulai, PDF dan gambar akan diunggah ke GPU cloud pada provider yang dipilih. Auto-stop wajib: box langsung dihapus secara otomatis setelah selesai, mengalami kesalahan, dibatalkan, atau aplikasi ditutup." /> -->
 
                 <ProgressBar Minimum="0" Maximum="100" Value="{Binding ProgressPercent}" />
                 <TextBlock Text="{Binding ProgressText}" FontSize="13" FontWeight="SemiBold" Foreground="{StaticResource Slate900}" />
@@ -267,7 +267,7 @@
                 <Grid ColumnDefinitions="Auto,*" ColumnSpacing="14">
                   <Border Width="38" Height="38" CornerRadius="10" Background="{StaticResource PrimarySoft}">
                     <TextBlock Text="01" FontSize="12" FontWeight="Bold" Foreground="{StaticResource Primary}"
-                               HorizontalAlignment="Center" VerticalAlignment="Center" />
+                               Margin="0,4,0,0" HorizontalAlignment="Center" VerticalAlignment="Center" />
                   </Border>
                   <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="4">
                     <TextBlock Text="Pilih Provider dan Kredensial" Classes="h2" />
@@ -360,7 +360,7 @@
                 <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="14">
                   <Border Width="38" Height="38" CornerRadius="10" Background="{StaticResource PrimarySoft}">
                     <TextBlock Text="02" FontSize="12" FontWeight="Bold" Foreground="{StaticResource Primary}"
-                               HorizontalAlignment="Center" VerticalAlignment="Center" />
+                               Margin="0,4,0,0" HorizontalAlignment="Center" VerticalAlignment="Center" />
                   </Border>
                   <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="4">
                     <TextBlock Text="Pilih Perangkat GPU" Classes="h2" />
@@ -462,7 +462,7 @@
                 <Grid ColumnDefinitions="Auto,*" ColumnSpacing="14">
                   <Border Width="38" Height="38" CornerRadius="10" Background="{StaticResource PrimarySoft}">
                     <TextBlock Text="03" FontSize="12" FontWeight="Bold" Foreground="{StaticResource Primary}"
-                               HorizontalAlignment="Center" VerticalAlignment="Center" />
+                               Margin="0,4,0,0" HorizontalAlignment="Center" VerticalAlignment="Center" />
                   </Border>
                   <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="4">
                     <TextBlock Text="Pilih Image TurboOCR" Classes="h2" />

@@ -36,8 +36,9 @@ public partial class App : AvaloniaApplication
             var folderPicker = new AvaloniaFolderPicker();
             var clientFactory = new TurboOcrClientFactory(ocrHttp, new TurboOcrClientOptions());
             var jobService = new OcrJobService(clientFactory);
+            var confirmDialog = new AvaloniaConfirmDialog();
 
-            var vm = new MainViewModel(settingsStore, providers, tagService, folderPicker, jobService);
+            var vm = new MainViewModel(settingsStore, providers, tagService, folderPicker, jobService, confirmDialog);
             var window = new MainWindow { DataContext = vm };
             desktop.MainWindow = window;
         }
