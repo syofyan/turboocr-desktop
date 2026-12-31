@@ -583,6 +583,7 @@ public class MainViewModelTests : IDisposable
         Assert.Equal("sm120-5090", vm.SelectedComputeOption!.Key);
         Assert.Contains("RTX 5090", vm.ActiveGpuStatusText);
         Assert.Contains("Siap digunakan", vm.ActiveGpuStatusText);
+        Assert.Contains("$0.37/jam", vm.ActiveGpuPriceText);
         var selected = vm.GpuFamilies[0].Options.Single(o => o.Option.Key == "sm120-5090");
         Assert.True(selected.IsSelected);
         Assert.True(selected.HasBadge);
@@ -599,6 +600,7 @@ public class MainViewModelTests : IDisposable
         Assert.False(selected.IsSelected);
         Assert.Contains("$0.25/jam", vm.ComputePriceText);
         Assert.Contains("RTX 4090", vm.ActiveGpuStatusText);
+        Assert.Contains("$0.25/jam", vm.ActiveGpuPriceText);
 
         // Ganti provider: pilihan GPU yang sama tetap dipertahankan bila tersedia.
         vm.SelectRunPodCommand.Execute(null);
@@ -713,6 +715,7 @@ public class MainViewModelTests : IDisposable
         var rtx5090 = vm.GpuFamilies.SelectMany(f => f.Options).Single(o => o.Option.Key == "sm120-5090");
         Assert.Equal(0.41, rtx5090.LivePricePerHour);
         Assert.Contains("$0.41/jam", rtx5090.PriceText);
+        Assert.Contains("$0.41/jam", vm.ActiveGpuPriceText);
         Assert.Equal("LIVE", rtx5090.PriceTagLabel);
         Assert.Equal("Stok tinggi", rtx5090.AvailabilityText);
         Assert.True(rtx5090.HasAvailability);

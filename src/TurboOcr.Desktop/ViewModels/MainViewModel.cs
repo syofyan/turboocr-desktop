@@ -306,6 +306,17 @@ public sealed partial class MainViewModel : ObservableObject
     public string ActiveGpuStatusText =>
         SelectedComputeOption is { } option ? $"{option.Title} · Siap digunakan" : "Siap digunakan";
 
+    public string ActiveGpuPriceText
+    {
+        get
+        {
+            if (SelectedComputeOption is not { } option) return "-";
+            var item = FindGpuItem(option.Key);
+            return item?.PriceText
+                   ?? "$" + option.PricePerHour.ToString("0.00", CultureInfo.InvariantCulture) + "/jam";
+        }
+    }
+
     public string PricingRefreshLabel => IsRefreshingPricing ? "Memuat…" : "Perbarui Harga dan Stok";
 
     public IBrush PricingStatusBrush =>
@@ -424,6 +435,7 @@ public sealed partial class MainViewModel : ObservableObject
         SyncGpuSelection(value?.Key);
         UpdateComputePriceText();
         OnPropertyChanged(nameof(ActiveGpuStatusText));
+        OnPropertyChanged(nameof(ActiveGpuPriceText));
         OnPropertyChanged(nameof(IsStandarPresetSelected));
         OnPropertyChanged(nameof(IsCepatPresetSelected));
     }
@@ -509,6 +521,7 @@ public sealed partial class MainViewModel : ObservableObject
             OnPropertyChanged(nameof(PricingStatusBrush));
             OnPropertyChanged(nameof(StandarPresetSubtitle));
             OnPropertyChanged(nameof(CepatPresetSubtitle));
+            OnPropertyChanged(nameof(ActiveGpuPriceText));
         }
         catch (Exception ex)
         {
@@ -649,6 +662,7 @@ public sealed partial class MainViewModel : ObservableObject
         SyncGpuSelection(selected?.Key);
         UpdateComputePriceText();
         OnPropertyChanged(nameof(ActiveGpuStatusText));
+        OnPropertyChanged(nameof(ActiveGpuPriceText));
         OnPropertyChanged(nameof(IsStandarPresetSelected));
         OnPropertyChanged(nameof(IsCepatPresetSelected));
         OnPropertyChanged(nameof(StandarPresetSubtitle));
