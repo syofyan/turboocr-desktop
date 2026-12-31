@@ -1,0 +1,89 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1120" height="880" viewBox="0 0 1120 880" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif">
+  <rect width="1120" height="880" fill="#F8FAFC"/>
+  <!-- Header -->
+  <rect x="0" y="0" width="1120" height="86" fill="#FFFFFF"/>
+  <line x1="0" y1="86" x2="1120" y2="86" stroke="#E2E8F0" stroke-width="1"/>
+  <text x="28" y="42" font-size="24" font-weight="700" fill="#0F172A">TurboOCR Desktop</text>
+  <text x="28" y="64" font-size="12" fill="#475569">OCR batch banyak PDF bertabel sekaligus dengan GPU cloud — hasil JSON/Markdown yang mempertahankan tabel &amp; layout.</text>
+  <rect x="880" y="28" width="212" height="30" rx="15" fill="#EFF6FF" stroke="#BFDBFE"/>
+  <circle cx="898" cy="43" r="4" fill="#2563EB"/>
+  <text x="910" y="47" font-size="12" font-weight="600" fill="#1D4ED8">v0.1.0 · Open Source (MIT)</text>
+
+  <!-- Provider card -->
+  <rect x="28" y="108" width="1064" height="216" rx="14" fill="#FFFFFF" stroke="#E2E8F0"/>
+  <text x="48" y="136" font-size="11" font-weight="700" fill="#64748B" letter-spacing="0.6">PROVIDER &amp; KREDENSIAL</text>
+  <text x="48" y="162" font-size="12" font-weight="600" fill="#334155">Provider GPU cloud</text>
+  <rect x="48" y="170" width="220" height="34" rx="8" fill="#FFFFFF" stroke="#CBD5E1"/>
+  <text x="60" y="192" font-size="13" fill="#0F172A">SaladCloud</text>
+  <path d="M246 184 l6 6 l6 -6" fill="none" stroke="#475569" stroke-width="1.5"/>
+  <text x="286" y="162" font-size="12" font-weight="600" fill="#334155">SaladCloud API Key</text>
+  <rect x="286" y="170" width="250" height="34" rx="8" fill="#FFFFFF" stroke="#CBD5E1"/>
+  <text x="298" y="192" font-size="13" fill="#94A3B8">••••••••••••••••••••••••</text>
+  <text x="556" y="162" font-size="12" font-weight="600" fill="#334155">Organization</text>
+  <rect x="556" y="170" width="250" height="34" rx="8" fill="#FFFFFF" stroke="#CBD5E1"/>
+  <text x="568" y="192" font-size="13" fill="#0F172A">my-org</text>
+  <text x="826" y="162" font-size="12" font-weight="600" fill="#334155">Project</text>
+  <rect x="826" y="170" width="246" height="34" rx="8" fill="#FFFFFF" stroke="#CBD5E1"/>
+  <text x="838" y="192" font-size="13" fill="#0F172A">default</text>
+  <text x="286" y="226" font-size="12" font-weight="600" fill="#334155">Country codes (ISO-2, pisah koma/spasi)</text>
+  <rect x="286" y="234" width="520" height="34" rx="8" fill="#FFFFFF" stroke="#CBD5E1"/>
+  <text x="298" y="256" font-size="13" fill="#0F172A">US, CA, GB, DE, NL, FR, JP, SG, KR, AU</text>
+  <text x="826" y="226" font-size="12" font-weight="600" fill="#334155">Priority</text>
+  <rect x="826" y="234" width="246" height="34" rx="8" fill="#FFFFFF" stroke="#CBD5E1"/>
+  <text x="838" y="256" font-size="13" fill="#0F172A">low</text>
+  <rect x="48" y="282" width="1024" height="28" rx="8" fill="#F8FAFC" stroke="#E2E8F0"/>
+  <text x="64" y="300" font-size="12" font-weight="600" fill="#334155">GPU</text>
+  <rect x="112" y="285" width="200" height="22" rx="6" fill="#FFFFFF" stroke="#CBD5E1"/>
+  <text x="122" y="300" font-size="11" fill="#0F172A">RTX 5090</text>
+  <text x="326" y="300" font-size="12" fill="#475569">RTX 5090 · $0.37/jam</text>
+
+  <!-- Image card -->
+  <rect x="28" y="340" width="1064" height="150" rx="14" fill="#FFFFFF" stroke="#E2E8F0"/>
+  <text x="48" y="366" font-size="11" font-weight="700" fill="#64748B" letter-spacing="0.6">IMAGE TURBOOCR</text>
+  <text x="48" y="392" font-size="12" font-weight="600" fill="#334155">Repository</text>
+  <text x="140" y="392" font-size="13" fill="#0F172A" font-family="monospace">kapteng/dtractor-turboocr</text>
+  <text x="48" y="420" font-size="12" font-weight="600" fill="#334155">Tag</text>
+  <rect x="140" y="404" width="320" height="32" rx="8" fill="#FFFFFF" stroke="#CBD5E1"/>
+  <text x="152" y="425" font-size="13" fill="#0F172A">v1.0.4 (direkomendasikan)</text>
+  <rect x="470" y="404" width="150" height="32" rx="9" fill="#FFFFFF" stroke="#CBD5E1"/>
+  <text x="492" y="425" font-size="12" font-weight="600" fill="#0F172A">Refresh daftar tag</text>
+  <text x="48" y="458" font-size="11" fill="#64748B">Image ref: kapteng/dtractor-turboocr:v1.0.4</text>
+  <text x="48" y="474" font-size="11" fill="#64748B">Daftar tag diperbarui dari Docker Hub (5 tag).</text>
+
+  <!-- Input/output card -->
+  <rect x="28" y="506" width="1064" height="214" rx="14" fill="#FFFFFF" stroke="#E2E8F0"/>
+  <text x="48" y="532" font-size="11" font-weight="700" fill="#64748B" letter-spacing="0.6">INPUT, OUTPUT &amp; OPSI</text>
+  <text x="48" y="556" font-size="12" font-weight="600" fill="#334155">Folder input PDF</text>
+  <rect x="48" y="564" width="850" height="32" rx="8" fill="#FFFFFF" stroke="#CBD5E1"/>
+  <text x="60" y="585" font-size="12" fill="#0F172A">/Users/user/Documents/invoice-pdf</text>
+  <rect x="908" y="564" width="164" height="32" rx="9" fill="#FFFFFF" stroke="#CBD5E1"/>
+  <text x="928" y="585" font-size="12" font-weight="600" fill="#0F172A">Pilih folder PDF...</text>
+  <rect x="48" y="604" width="14" height="14" rx="3" fill="#FFFFFF" stroke="#CBD5E1"/>
+  <text x="70" y="616" font-size="12" fill="#334155">Sertakan subfolder</text>
+  <text x="48" y="642" font-size="12" font-weight="600" fill="#334155">Folder hasil</text>
+  <rect x="48" y="650" width="850" height="32" rx="8" fill="#FFFFFF" stroke="#CBD5E1"/>
+  <text x="60" y="671" font-size="12" fill="#0F172A">/Users/user/Documents/ocr-output</text>
+  <rect x="908" y="650" width="164" height="32" rx="9" fill="#FFFFFF" stroke="#CBD5E1"/>
+  <text x="922" y="671" font-size="12" font-weight="600" fill="#0F172A">Pilih folder hasil...</text>
+  <circle cx="60" cy="702" r="6" fill="#FFFFFF" stroke="#CBD5E1"/>
+  <text x="74" y="706" font-size="12" fill="#334155">JSON (+ layout + tabel)</text>
+  <circle cx="230" cy="702" r="6" fill="#2563EB"/>
+  <circle cx="236" cy="702" r="2.5" fill="#FFFFFF"/>
+  <text x="244" y="706" font-size="12" fill="#334155">Markdown langsung</text>
+  <circle cx="380" cy="702" r="6" fill="#FFFFFF" stroke="#CBD5E1"/>
+  <text x="394" y="706" font-size="12" fill="#334155">Keduanya</text>
+  <text x="520" y="706" font-size="11" fill="#64748B">DPI 120 · Concurrency 12</text>
+
+  <!-- Process card -->
+  <rect x="28" y="736" width="1064" height="120" rx="14" fill="#FFFFFF" stroke="#E2E8F0"/>
+  <text x="48" y="760" font-size="11" font-weight="700" fill="#64748B" letter-spacing="0.6">PROSES</text>
+  <rect x="48" y="772" width="112" height="38" rx="9" fill="#2563EB"/>
+  <text x="78" y="796" font-size="13" font-weight="700" fill="#FFFFFF">Mulai OCR</text>
+  <rect x="170" y="772" width="96" height="38" rx="9" fill="#FFFFFF" stroke="#FCA5A5"/>
+  <text x="191" y="796" font-size="13" font-weight="600" fill="#B91C1C">Batalkan</text>
+  <text x="282" y="796" font-size="12" fill="#475569">Selesai — box dihentikan otomatis.</text>
+  <rect x="48" y="820" width="1024" height="8" rx="4" fill="#E2E8F0"/>
+  <rect x="48" y="820" width="1024" height="8" rx="4" fill="#2563EB"/>
+  <text x="48" y="846" font-size="12" font-weight="600" fill="#0F172A">Hasil: 100 file · 442 halaman · 442 halaman bertabel · 0 gagal</text>
+  <text x="470" y="846" font-size="12" fill="#475569">Durasi: 00:45 · Estimasi biaya box: $0.02 (RTX 5090, $0.37/jam)</text>
+</svg>

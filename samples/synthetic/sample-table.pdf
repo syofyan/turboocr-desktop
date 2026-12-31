@@ -1,0 +1,59 @@
+%PDF-1.4
+1 0 obj
+<< /Type /Catalog /Pages 2 0 R >>
+endobj
+2 0 obj
+<< /Type /Pages /Kids [3 0 R] /Count 1 >>
+endobj
+3 0 obj
+<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Resources << /Font << /F1 4 0 R >> >> /Contents 5 0 R >>
+endobj
+4 0 obj
+<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>
+endobj
+5 0 obj
+<< /Length 1015 >>
+stream
+BT /F1 14 Tf 50 748 Td (TurboOCR Desktop - Synthetic Table Sample) Tj ET
+BT /F1 9 Tf 50 730 Td (Synthetic test document. Not a real invoice. No real personal data.) Tj ET
+0.6 w 50 560 m 562 560 l S
+0.6 w 50 584 m 562 584 l S
+0.6 w 50 608 m 562 608 l S
+0.6 w 50 632 m 562 632 l S
+0.6 w 50 656 m 562 656 l S
+50 560 m 50 656 l S
+178 560 m 178 656 l S
+306 560 m 306 656 l S
+434 560 m 434 656 l S
+562 560 m 562 656 l S
+BT /F1 9 Tf 56 639 Td (Item) Tj ET
+BT /F1 9 Tf 184 639 Td (Qty) Tj ET
+BT /F1 9 Tf 312 639 Td (Unit Price) Tj ET
+BT /F1 9 Tf 440 639 Td (Amount) Tj ET
+BT /F1 9 Tf 56 615 Td (Synthetic Widget A) Tj ET
+BT /F1 9 Tf 184 615 Td (10) Tj ET
+BT /F1 9 Tf 312 615 Td (12.50) Tj ET
+BT /F1 9 Tf 440 615 Td (125.00) Tj ET
+BT /F1 9 Tf 56 591 Td (Synthetic Widget B) Tj ET
+BT /F1 9 Tf 184 591 Td (3) Tj ET
+BT /F1 9 Tf 312 591 Td (7.25) Tj ET
+BT /F1 9 Tf 440 591 Td (21.75) Tj ET
+BT /F1 9 Tf 56 567 Td (Total) Tj ET
+BT /F1 9 Tf 184 567 Td () Tj ET
+BT /F1 9 Tf 312 567 Td () Tj ET
+BT /F1 9 Tf 440 567 Td (146.75) Tj ET
+endstream
+endobj
+xref
+0 6
+0000000000 65535 f 
+0000000009 00000 n 
+0000000058 00000 n 
+0000000115 00000 n 
+0000000241 00000 n 
+0000000311 00000 n 
+trailer
+<< /Size 6 /Root 1 0 R >>
+startxref
+1377
+%%EOF

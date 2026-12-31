@@ -1,0 +1,54 @@
+# Arsitektur TurboOCR Desktop
+
+## Ringkasan
+
+Aplikasi desktop .NET 10 + Avalonia 12.1.6 (MVVM, CommunityToolkit.Mvvm) dengan pemisahan ketat:
+
+```text
+src/TurboOcr.Desktop/
+  Domain/           model provider-agnostic + perilaku murni (CloudModels, AppSettings, OcrModels, ImageCatalog)
+  Application/
+    Ports/          ICloudProvider, ITurboOcrClient/Factory, ISettingsStore, IImageTagService, IFolderPicker
+    OcrJobService   orkestrasi batch: discovery → buat box → tunggu ready → OCR paralel → tulis output → finally terminate
+    PdfFileDiscovery, PdfInspector, OcrOutputLayout, CostEstimator
+  Infrastructure/
+    Ocr/            HttpTurboOcrClient + TurboOcrClientFactory
+    Salad/          SaladCloudProvider (Container Groups API)
+    RunPod/         RunPodProvider (Pods v2 API, proxy port 8090)
+    DockerHub/      DockerHubTagService (tag katalog + fallback)
+    Storage/        JsonSettingsStore (0600), AppDataPaths
+  ViewModels/       MainViewModel
+  Views/            MainWindow.axaml, AvaloniaFolderPicker
+```
+
+## Alur job OCR
+
+1. `MainViewModel` memvalidasi input (kredensial provider, folder, tag image, DPI 50–300, concurrency 1–16), menyimpan settings, lalu memanggil `OcrJobService.RunAsync`.
+2. `PdfFileDiscovery` mengumpulkan `.pdf` (opsional rekursif). File > 50 MB langsung ditandai gagal dan tidak diunggah. `PdfInspector` menghitung estimasi halaman untuk progres.
+3. Box API key dibuat acak per sesi (32 byte → 64 hex). `ICloudProvider.BuildEnvironment` menyuntikkan `TURBOOCR_API_KEY`.
+4. `ICloudProvider.CreateWorkspaceAsync` membuat resource GPU:
+   - **SaladCloud**: `POST /organizations/{org}/projects/{project}/containers` (`autostart_policy=false`, `restart_policy=never`, `networking.auth=false`, port `8090`), tunggu status pending selesai, lalu `POST .../start`. Probe: startup `GET /health/ready` (initial 30s, period 30s, failure threshold 20, timeout 10s); readiness `GET /health/live` (initial 5s, period 5s, failure threshold 3, timeout 5s).
+   - **RunPod**: `POST /v2/pods` (image, GPU, disk, port `8090/http`, env). Proxy URL `https://<pod-id>-8090.proxy.runpod.net`.
+5. `OcrJobService` menunggu `GET /health/ready` di URL proxy hingga siap (poll dengan timeout), lalu memproses PDF dengan `SemaphoreSlim` sebesar concurrency.
+   - JSON: `POST /ocr/pdf?mode=ocr&layout=1&tables=1&dpi={dpi}` → simpan raw JSON ke `json/<rel>.json`.
+   - Markdown: `POST /ocr/pdf?markdown=1&as_pages=1&dpi={dpi}&mode=ocr` → gabungkan `pages[].markdown` menjadi `markdown/<rel>.md`.
+   - Both: Markdown dulu, lalu JSON; 2 unit progres per halaman.
+   - `HttpTurboOcrClient` mengirim `Authorization: Bearer <TURBOOCR_API_KEY>`, retry status 429/500/502/503/504 serta timeout/jaringan (exponential backoff, menghormati `Retry-After`), dan tidak pernah menulis API key ke pesan error.
+6. Di blok `finally`, box selalu di-terminate (retry 3×; fallback `StopWorkspaceAsync` bila terminate gagal). Ringkasan memuat jumlah file/halaman/halaman bertabel/gagal, file 0 tabel, durasi, durasi billing, dan estimasi biaya.
+
+## Kontrak output
+
+- JSON ditulis apa adanya dari server (UTF-8, compact) agar struktur `pages[].results/layout/tables` utuh.
+- Markdown diambil dari `pages[].markdown` lalu digabung dengan pemisah dua newline (`\n\n`) dan newline akhir; tabel sudah berupa `<table>` dari TurboOCR.
+- Subfolder relatif input dipertahankan di bawah `json/` atau `markdown/` untuk mencegah tabrakan nama.
+
+## Settings & keamanan
+
+- Settings lokal JSON camelCase di `AppDataPaths.SettingsFilePath()`; `JsonSettingsStore.Save` men-set mode `0600` di Unix.
+- API key provider hanya disimpan di file lokal; tidak ada logging header/nilai secret.
+- Box API key tidak pernah disimpan ke settings; hanya di memori selama run.
+- PDF diunggah hanya ke provider yang dipilih; tidak ada telemetry.
+
+## Provider baru
+
+Tambahkan adapter baru yang mengimplementasikan `ICloudProvider` dengan pola yang sama (credential validation, create, get, start/stop/terminate, `BuildEnvironment`, `BuildProxyHeaders`). Jangan menambah input custom endpoint/URL manual; daftarkan adapter di `App.axaml.cs` dan tambahkan test seperti `SaladCloudProviderTests`/`RunPodProviderTests`.
