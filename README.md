@@ -48,6 +48,13 @@ Pengaturan lanjutan:
 - DPI: default `120`, rentang `50–300`.
 - Concurrency: default `12`, rentang `1–16`.
 
+## Kemampuan OCR
+
+- **Model OCR:** small (`OCR_MODEL=small`).
+- **Resolusi deteksi:** sisi maksimum 1920 px (`DET_MAX_SIDE_LIMIT=1920`).
+- **Pengenalan tabel:** SLANeXt (`TABLE_BACKEND=slanext`).
+- **Rumus ilmiah:** fitur formula tidak diaktifkan. Dokumen yang berisi rumus ilmiah tidak didukung.
+
 ## API key dan biaya
 
 Aplikasi memakai pola *bring your own key*. Anda membayar langsung ke provider; aplikasi hanya mengatur pembuatan dan penghapusan box.
@@ -117,6 +124,7 @@ Catatan:
 
 - Input hanya PDF dan gambar (PNG, JPG/JPEG, WEBP, BMP, TIFF), maksimal 50 MB per file.
 - Hanya OCR. Tidak ada ekstraksi field, template faktur, atau LLM.
+- Rumus ilmiah tidak didukung karena fitur formula tidak diaktifkan.
 - Tidak ada input endpoint/URL manual atau mode memakai box yang sudah ada.
 - API key disimpan di file JSON lokal (`0600` di Unix), belum memakai OS keychain.
 - Tidak ada fitur pause/resume atau cache hasil.
