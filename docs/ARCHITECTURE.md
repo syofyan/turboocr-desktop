@@ -45,7 +45,7 @@ Settings disimpan saat pindah halaman, mulai OCR, dan saat aplikasi ditutup. Saa
    - Markdown: `POST /ocr/pdf?markdown=1&as_pages=1&dpi={dpi}&mode=ocr` → gabungkan `pages[].markdown` menjadi `markdown/<rel>.md`.
    - Both: Markdown dulu, lalu JSON; 2 unit progres per halaman.
    - `HttpTurboOcrClient` mengirim `Authorization: Bearer <TURBOOCR_API_KEY>`, retry status 429/500/502/503/504 serta timeout/jaringan (exponential backoff, menghormati `Retry-After`), dan tidak pernah menulis API key ke pesan error.
-6. Di blok `finally`, box selalu di-terminate (retry 3×; fallback `StopWorkspaceAsync` bila terminate gagal). Ringkasan memuat jumlah file/halaman/halaman bertabel/gagal, file 0 tabel, durasi, durasi billing, dan estimasi biaya.
+6. Di blok `finally`, box **langsung dihapus** secara seragam untuk semua provider lewat `TerminateWorkspaceAsync` (SaladCloud: `DELETE` container group; RunPod: `DELETE` pod), retry 3×. Tidak ada fallback stop; bila tetap gagal, ringkasan berisi peringatan untuk menghapus manual di dashboard provider. Ringkasan memuat jumlah file/halaman/halaman bertabel/gagal, file 0 tabel, durasi, durasi billing, dan estimasi biaya.
 
 ## Kontrak output
 

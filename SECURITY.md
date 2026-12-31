@@ -34,4 +34,4 @@ We aim to acknowledge reports within a few days and will coordinate disclosure.
 ## Known design limits (security-relevant)
 
 - The local settings file is protected by filesystem permissions, not by an OS keychain. Treat access to the user account as access to the keys; revoke keys at the provider if the machine is compromised.
-- The box is reachable through a provider-generated public URL protected by the per-run TurboOCR API key. Auto-stop terminates the box in a `finally` block, but if the process is killed with `SIGKILL` or the machine loses power mid-run, verify in the provider dashboard that the box is gone.
+- The box is reachable through a provider-generated public URL protected by the per-run TurboOCR API key. Auto-stop deletes the box directly (SaladCloud container group / RunPod pod) in a `finally` block for both providers, but if the process is killed with `SIGKILL` or the machine loses power mid-run, verify in the provider dashboard that the box is gone.

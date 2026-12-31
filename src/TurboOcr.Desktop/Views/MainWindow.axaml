@@ -72,7 +72,7 @@
               <TextBlock Text="{Binding SelectedComputeOption.Title}" Classes="muted" FontSize="11.5" />
               <StackPanel Orientation="Horizontal" Spacing="8" Margin="0,6,0,0">
                 <Border Width="8" Height="8" CornerRadius="4" Background="{StaticResource Success}" VerticalAlignment="Center" />
-                <TextBlock Text="Auto-stop aktif" FontSize="11" Foreground="{StaticResource Success}" FontWeight="SemiBold" />
+                <TextBlock Text="Box dihapus otomatis" FontSize="11" Foreground="{StaticResource Success}" FontWeight="SemiBold" />
               </StackPanel>
             </StackPanel>
           </Border>
@@ -218,7 +218,7 @@
                 </StackPanel>
 
                 <TextBlock Classes="caption" TextWrapping="Wrap"
-                           Text="Dengan mulai, PDF diunggah ke GPU cloud provider terpilih. Auto-stop wajib: box dihentikan otomatis setelah selesai, error, dibatalkan, atau aplikasi ditutup." />
+                           Text="Dengan mulai, PDF diunggah ke GPU cloud provider terpilih. Auto-stop wajib: box langsung dihapus otomatis setelah selesai, error, dibatalkan, atau aplikasi ditutup." />
 
                 <ProgressBar Minimum="0" Maximum="100" Value="{Binding ProgressPercent}" />
                 <TextBlock Text="{Binding ProgressText}" FontSize="13" FontWeight="SemiBold" Foreground="{StaticResource Slate900}" />
@@ -264,14 +264,14 @@
                           Command="{Binding SelectSaladCommand}" IsEnabled="{Binding IsNotRunning}">
                     <StackPanel Spacing="5">
                       <TextBlock Text="SaladCloud" FontSize="14" FontWeight="SemiBold" Foreground="{StaticResource Slate900}" />
-                      <TextBlock Text="Container Group · dihapus setelah batch" Classes="caption" TextWrapping="Wrap" />
+                      <TextBlock Text="Container Group · dihapus otomatis setelah batch" Classes="caption" TextWrapping="Wrap" />
                     </StackPanel>
                   </Button>
                   <Button Grid.Column="1" Classes="provider-card" Classes.selected="{Binding IsRunPodSelected}"
                           Command="{Binding SelectRunPodCommand}" IsEnabled="{Binding IsNotRunning}">
                     <StackPanel Spacing="5">
                       <TextBlock Text="RunPod" FontSize="14" FontWeight="SemiBold" Foreground="{StaticResource Slate900}" />
-                      <TextBlock Text="Pod · ditagih sejak pod dibuat" Classes="caption" TextWrapping="Wrap" />
+                      <TextBlock Text="Pod · dihapus otomatis setelah batch" Classes="caption" TextWrapping="Wrap" />
                     </StackPanel>
                   </Button>
                 </Grid>
@@ -315,7 +315,7 @@
                   </StackPanel>
                   <Border Classes="warn">
                     <TextBlock TextWrapping="Wrap" Foreground="{StaticResource Warning}" FontSize="12"
-                               Text="RunPod menagih sejak pod dibuat (termasuk unduh image). Box tetap dihentikan otomatis setelah batch, tetapi biaya provisioning tetap terhitung." />
+                               Text="RunPod menagih sejak pod dibuat (termasuk unduh image). Pod tetap dihapus otomatis setelah batch, tetapi biaya provisioning tetap terhitung." />
                   </Border>
                 </StackPanel>
 
@@ -528,7 +528,7 @@
                 <TextBlock TextWrapping="Wrap" Classes="muted"
                            Text="API key provider disimpan lokal di turboocr.desktop.json dengan izin file ketat (0600 di Unix). Tidak ada telemetry." />
                 <TextBlock TextWrapping="Wrap" Classes="muted"
-                           Text="Auto-stop wajib: box dihentikan otomatis di blok finally saat sukses, error, timeout, dibatalkan, atau saat aplikasi ditutup. Jika proses dibunuh paksa atau mesin mati mendadak, periksa dashboard provider." />
+                           Text="Auto-stop wajib &amp; seragam: box (container group SaladCloud / pod RunPod) langsung dihapus di blok finally saat sukses, error, timeout, dibatalkan, atau saat aplikasi ditutup. Jika proses dibunuh paksa atau mesin mati mendadak, periksa dashboard provider." />
                 <TextBlock TextWrapping="Wrap" Classes="caption"
                            Text="Laporkan kerentanan secara privat lewat GitHub Security Advisories. Detail ada di SECURITY.md." />
               </StackPanel>

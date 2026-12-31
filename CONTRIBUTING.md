@@ -21,7 +21,7 @@ dotnet run --project src/TurboOcr.Desktop
 - `Application/` contains use-cases: `OcrJobService`, `PdfFileDiscovery`, `OcrOutputLayout`, `PdfInspector`, `CostEstimator`.
 - `Infrastructure/` holds adapters: SaladCloud, RunPod, TurboOCR HTTP client, Docker Hub tags, local settings storage.
 - `ViewModels/` + `Views/` are Avalonia MVVM. Keep network and filesystem logic out of code-behind.
-- **Auto-stop is mandatory:** `OcrJobService` must always terminate the box in a `finally` block (including error and cancellation) and retry cleanup. Never make auto-stop optional.
+- **Auto-stop is mandatory and uniform:** every provider adapter must delete its resource directly (SaladCloud container group / RunPod pod) via `TerminateWorkspaceAsync`; `OcrJobService` calls it in a `finally` block (including error and cancellation) with 3 retries. Never make auto-stop optional or replace deletion with a stop-only fallback.
 - Never add custom endpoint/external URL input; new providers are added as new `ICloudProvider` adapters with the same lifecycle contract.
 - JSON and Markdown outputs come directly from the TurboOCR server; do not convert Markdown from JSON.
 

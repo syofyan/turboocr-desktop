@@ -262,7 +262,7 @@ public class OcrJobServiceTests : IDisposable
         Assert.Equal(2, last.TotalPageUnits);
         Assert.Equal(2, last.RequestsCompleted);
         Assert.Equal(2, last.TotalRequests);
-        Assert.Contains(progress.Items, p => p.Phase == "Menghentikan box…");
+        Assert.Contains(progress.Items, p => p.Phase == "Menghapus box…");
     }
 
     [Fact]
@@ -547,7 +547,7 @@ public class OcrJobServiceTests : IDisposable
     }
 
     [Fact]
-    public async Task Run_TerminateFailsAll_FallsBackToStopAndWarns()
+    public async Task Run_TerminateFailsAll_ReportsManualDeleteWarningWithoutStopFallback()
     {
         AddPdf("a.pdf");
         var provider = new FakeProvider { TerminateFailuresRemaining = 99, TerminateException = new InvalidOperationException("boom") };
@@ -556,9 +556,10 @@ public class OcrJobServiceTests : IDisposable
         var summary = await service.RunAsync(BaseRequest(provider));
 
         Assert.Equal(3, provider.TerminateCalls);
-        Assert.Equal("box-1", Assert.Single(provider.Stopped));
+        Assert.Empty(provider.Stopped); // seragam: langsung delete, bukan fallback stop
         Assert.NotNull(summary.CleanupWarning);
-        Assert.Contains("fallback stop", summary.CleanupWarning);
+        Assert.Contains("GAGAL menghapus box", summary.CleanupWarning);
+        Assert.Contains("Hapus manual", summary.CleanupWarning);
         Assert.True(summary.SucceededFiles == 1);
     }
 

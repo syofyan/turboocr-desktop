@@ -31,7 +31,7 @@ Aplikasi desktop open source (MIT) untuk **OCR batch dokumen PDF bertabel** seka
 - **Pengaturan**: provider & kredensial, pilihan tag image, GPU, folder input/output, subfolder, format output, DPI (default `120`, rentang `50–300`), concurrency (default `12`, rentang `1–16`).
 - **Progres & ringkasan**: `file · halaman · waktu`, ringkasan jumlah file/halaman/halaman bertabel/gagal, durasi, estimasi biaya box, peringatan file dengan 0 tabel dan daftar file gagal.
 - **Guard ukuran**: PDF > **50 MB** ditandai gagal dan tidak diunggah (batas body TurboOCR).
-- **Auto-stop wajib**: box selalu di-terminate di blok `finally` — sukses, error, timeout, dibatalkan, atau aplikasi ditutup. Tidak ada opsi untuk mematikan auto-stop.
+- **Auto-stop wajib & seragam**: box (container group SaladCloud / pod RunPod) **langsung dihapus** (DELETE) di blok `finally` — sukses, error, timeout, dibatalkan, atau aplikasi ditutup. Tidak ada opsi untuk mematikan auto-stop.
 - **Privasi**: tanpa telemetry; API key hanya disimpan lokal dengan izin file ketat; API key box di-generate acak per sesi dan tidak ditulis ke log.
 - **Cross-platform**: macOS, Windows, Linux (Avalonia 12.1.6, .NET 10).
 
@@ -60,7 +60,7 @@ Biaya praktis mulai saat container berjalan (termasuk starting image). Image Tur
 3. Di aplikasi pilih provider **RunPod**, isi **RunPod API Key**.
 4. Referensi API: <https://docs.runpod.io>.
 
-> **Perhatian biaya RunPod:** billing dimulai sejak request pembuatan pod (termasuk unduh image), jadi provisioning yang lama tetap terhitung. Box tetap dihentikan otomatis setelah batch.
+> **Perhatian biaya RunPod:** billing dimulai sejak request pembuatan pod (termasuk unduh image), jadi provisioning yang lama tetap terhitung. Pod tetap dihapus otomatis setelah batch.
 
 ## Estimasi biaya
 
@@ -101,9 +101,10 @@ Angka di atas hanya perkiraan; provisioning bisa lebih lama tergantung region/ke
 ## Auto-stop
 
 - Box dibuat dengan API key TurboOCR acak per sesi (`TURBOOCR_API_KEY`, 32 byte acak, di-inject via env provider).
-- Saat batch selesai — **sukses, error per file, gagal provisioning setelah box dibuat, timeout, atau dibatalkan** — aplikasi memanggil `TerminateWorkspaceAsync` di blok `finally` (retry 3×). Bila terminate tetap gagal, aplikasi mencoba `StopWorkspaceAsync` sebagai fallback dan menampilkan peringatan di ringkasan.
+- Saat batch selesai — **sukses, error per file, gagal provisioning setelah box dibuat, timeout, atau dibatalkan** — aplikasi memanggil `TerminateWorkspaceAsync` di blok `finally` (retry 3×) untuk **langsung menghapus** resource: `DELETE` container group di SaladCloud atau `DELETE` pod di RunPod. Tidak ada fallback stop; bila 3 percobaan tetap gagal, ringkasan menampilkan peringatan agar user menghapus manual di dashboard provider.
+- Pembuatan box yang gagal setelah request terkirim juga dibersihkan langsung: SaladCloud menghapus container group berdasarkan nama, RunPod mencari pod berdasarkan nama lalu menghapusnya.
 - SaladCloud memakai `restart_policy: never` agar box tidak restart-loop saat startup gagal.
-- Saat jendela ditutup ketika job masih berjalan, aplikasi membatalkan job dan menunggu auto-stop selesai (maks. 20 detik) sebelum menutup.
+- Saat jendela ditutup ketika job masih berjalan, aplikasi membatalkan job dan menunggu penghapusan box selesai (maks. 20 detik) sebelum menutup.
 - **Batas:** jika proses dibunuh paksa (`SIGKILL`) atau mesin mati mendadak, `finally` tidak sempat jalan — periksa dashboard provider untuk memastikan box sudah berhenti.
 
 ## Batasan (v0.1)
@@ -159,7 +160,7 @@ dotnet test tests/TurboOcr.Desktop.Tests/TurboOcr.Desktop.Tests.csproj
 
 Test tidak membutuhkan API key asli maupun jaringan: HTTP di-stub dengan `FakeHttp`, provider/OCR client memakai fake, settings memakai folder temp, dan output ditulis ke folder temp.
 
-Cakupan test utama: kontrak endpoint & retry OCR, parsing JSON/markdown, discovery PDF + guard 50 MB, output layout, katalog tag Docker Hub + fallback semver, settings store + permission `0600`, cost estimator, adapter SaladCloud (probe/env/create/start/cleanup) dan RunPod (payload pod, proxy port 8090, cleanup), `OcrJobService` (auto-stop `finally`, both-mode 2 request, warning 0 tabel, error per file, oversize, concurrency, cancel, timeout, cleanup retry/fallback), dan `MainViewModel` (validasi, progres, ringkasan, cancel, shutdown).
+Cakupan test utama: kontrak endpoint & retry OCR, parsing JSON/markdown, discovery PDF + guard 50 MB, output layout, katalog tag Docker Hub + fallback semver, settings store + permission `0600`, cost estimator, adapter SaladCloud (probe/env/create/start/cleanup) dan RunPod (payload pod, proxy port 8090, cleanup), `OcrJobService` (auto-stop `finally` dengan delete langsung, both-mode 2 request, warning 0 tabel, error per file, oversize, concurrency, cancel, timeout, cleanup retry + peringatan hapus manual), dan `MainViewModel` (validasi, progres, ringkasan, cancel, shutdown).
 
 ## Secret scan sebelum push
 

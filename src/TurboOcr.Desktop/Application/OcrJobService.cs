@@ -237,7 +237,7 @@ public sealed class OcrJobService
         {
             if (boxCreated && !string.IsNullOrWhiteSpace(workspaceId))
             {
-                Report("Menghentikan box…");
+                Report("Menghapus box…");
                 cleanupWarning = await CleanupAsync(request.Provider, request.Credential, workspaceId).ConfigureAwait(false);
             }
             billingEnd = DateTimeOffset.UtcNow;
@@ -399,6 +399,10 @@ public sealed class OcrJobService
         }
     }
 
+    /// <summary>
+    /// Seragam untuk semua provider: box/container/workspace LANGSUNG dihapus (terminate/delete),
+    /// bukan sekadar di-stop. Retry 3x; jika tetap gagal, laporkan agar user menghapus manual.
+    /// </summary>
     async Task<string?> CleanupAsync(ICloudProvider provider, ProviderCredential credential, string workspaceId)
     {
         Exception? last = null;
@@ -420,15 +424,7 @@ public sealed class OcrJobService
             }
         }
 
-        try
-        {
-            await provider.StopWorkspaceAsync(credential, workspaceId, CancellationToken.None).ConfigureAwait(false);
-            return $"Terminate box {workspaceId} gagal ({last?.Message}); fallback stop dijalankan. Periksa dashboard provider.";
-        }
-        catch (Exception stopEx)
-        {
-            return $"GAGAL menghentikan box {workspaceId}: {last?.Message}; fallback stop juga gagal: {stopEx.Message}. Hentikan manual di dashboard provider!";
-        }
+        return $"GAGAL menghapus box {workspaceId} setelah 3 percobaan: {last?.Message}. Hapus manual di dashboard provider!";
     }
 
     static async Task<int> EstimatePagesAsync(string path, CancellationToken ct)

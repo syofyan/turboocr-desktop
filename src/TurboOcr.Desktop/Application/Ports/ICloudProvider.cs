@@ -20,6 +20,10 @@ public interface ICloudProvider
     Task<CloudWorkspace?> GetWorkspaceAsync(ProviderCredential credential, string workspaceId, CancellationToken ct = default);
     Task StartWorkspaceAsync(ProviderCredential credential, string workspaceId, CancellationToken ct = default);
     Task StopWorkspaceAsync(ProviderCredential credential, string workspaceId, CancellationToken ct = default);
+    /// <summary>
+    /// Hapus langsung resource box (SaladCloud: DELETE container group; RunPod: DELETE pod).
+    /// Dipakai seragam oleh auto-stop di OcrJobService setelah batch/error/cancel.
+    /// </summary>
     Task TerminateWorkspaceAsync(ProviderCredential credential, string workspaceId, CancellationToken ct = default);
 
     /// <summary>Env yang di-inject ke box (mis. TURBOOCR_API_KEY).</summary>

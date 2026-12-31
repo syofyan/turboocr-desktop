@@ -843,7 +843,7 @@ public sealed partial class MainViewModel : ObservableObject
     {
         try { _cts?.Cancel(); }
         catch { /* already disposed */ }
-        PhaseText = "Membatalkan… menghentikan box…";
+        PhaseText = "Membatalkan… menghapus box…";
     }
 
     bool CanCancel => IsRunning;
@@ -894,15 +894,15 @@ public sealed partial class MainViewModel : ObservableObject
             $"({summary.ComputeOptionTitle}, ${summary.PricePerHour.ToString("0.00", CultureInfo.InvariantCulture)}/jam)";
 
         if (!string.IsNullOrWhiteSpace(summary.CleanupWarning))
-            Warnings.Add("Auto-stop: " + summary.CleanupWarning);
+            Warnings.Add("Hapus otomatis: " + summary.CleanupWarning);
         if (summary.Cancelled)
         {
-            PhaseText = "Dibatalkan — box dihentikan otomatis.";
+            PhaseText = "Dibatalkan — box dihapus otomatis.";
             Warnings.Add("Proses dibatalkan; hasil parsial tetap disimpan.");
         }
         else if (string.IsNullOrWhiteSpace(summary.FatalError))
         {
-            PhaseText = "Selesai — box dihentikan otomatis.";
+            PhaseText = "Selesai — box dihapus otomatis.";
         }
         else
         {
