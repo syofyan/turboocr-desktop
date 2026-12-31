@@ -124,7 +124,7 @@ public static class ImageCatalog
     {
         var t = (tag ?? "").Trim();
         if (t == "v1.0.0")
-            return "Tag lama: kompatibilitas endpoint tidak dijamin, gunakan v1.0.4.";
+            return $"Tag {t} dikenal bermasalah dengan endpoint terbaru; gunakan {RecommendedTag}.";
         return "";
     }
 }
