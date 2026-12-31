@@ -34,8 +34,14 @@ public class MainViewModelTests : IDisposable
             DisplayName = display;
             ComputeOptions = options.Length > 0 ? options : new[]
             {
-                new ComputeOption { Key = "sm120-5090", Title = "RTX 5090", PricePerHour = 0.37, DefaultConcurrency = 12 },
-                new ComputeOption { Key = "sm89-4090", Title = "RTX 4090", PricePerHour = 0.25, DefaultConcurrency = 12 },
+                new ComputeOption { Key = "sm120-5060ti", Title = "RTX 5060 Ti", Subtitle = "16 GB VRAM", VramGb = 16, PricePerHour = 0.10, FamilyKey = "sm_120", FamilyTitle = "sm_120 · Blackwell", DefaultConcurrency = 12 },
+                new ComputeOption { Key = "sm120-5070ti", Title = "RTX 5070 Ti", Subtitle = "16 GB VRAM", VramGb = 16, PricePerHour = 0.16, FamilyKey = "sm_120", FamilyTitle = "sm_120 · Blackwell", DefaultConcurrency = 12 },
+                new ComputeOption { Key = "sm120-5080", Title = "RTX 5080", Subtitle = "16 GB VRAM", VramGb = 16, PricePerHour = 0.21, FamilyKey = "sm_120", FamilyTitle = "sm_120 · Blackwell", DefaultConcurrency = 12 },
+                new ComputeOption { Key = "sm120-5090", Title = "RTX 5090", Subtitle = "32 GB VRAM", VramGb = 32, PricePerHour = 0.37, FamilyKey = "sm_120", FamilyTitle = "sm_120 · Blackwell", DefaultConcurrency = 12, IsRecommended = true },
+                new ComputeOption { Key = "sm89-4060ti", Title = "RTX 4060 Ti", Subtitle = "16 GB VRAM", VramGb = 16, PricePerHour = 0.10, FamilyKey = "sm_89", FamilyTitle = "sm_89 · Ada", DefaultConcurrency = 12 },
+                new ComputeOption { Key = "sm89-4070ti-super", Title = "RTX 4070 Ti Super", Subtitle = "16 GB VRAM", VramGb = 16, PricePerHour = 0.14, FamilyKey = "sm_89", FamilyTitle = "sm_89 · Ada", DefaultConcurrency = 12 },
+                new ComputeOption { Key = "sm89-4080", Title = "RTX 4080", Subtitle = "16 GB VRAM", VramGb = 16, PricePerHour = 0.16, FamilyKey = "sm_89", FamilyTitle = "sm_89 · Ada", DefaultConcurrency = 12 },
+                new ComputeOption { Key = "sm89-4090", Title = "RTX 4090", Subtitle = "24 GB VRAM", VramGb = 24, PricePerHour = 0.25, FamilyKey = "sm_89", FamilyTitle = "sm_89 · Ada", DefaultConcurrency = 12 },
             };
         }
         public string Key { get; }
@@ -43,11 +49,18 @@ public class MainViewModelTests : IDisposable
         public bool BillsFromRequestStart => true;
         public IReadOnlyList<ComputeOption> ComputeOptions { get; }
         public int CreateCalls { get; private set; }
+        public int ValidateCalls { get; private set; }
+        public Exception? ValidateException { get; set; }
         public List<WorkspaceSpec> Specs { get; } = new();
         public List<string> Terminated { get; } = new();
         public List<string> Stopped { get; } = new();
 
-        public Task ValidateCredentialsAsync(ProviderCredential credential, CancellationToken ct = default) => Task.CompletedTask;
+        public Task ValidateCredentialsAsync(ProviderCredential credential, CancellationToken ct = default)
+        {
+            ValidateCalls++;
+            if (ValidateException != null) throw ValidateException;
+            return Task.CompletedTask;
+        }
 
         public Task<CloudWorkspace> CreateWorkspaceAsync(ProviderCredential credential, WorkspaceSpec spec, CancellationToken ct = default)
         {
@@ -341,6 +354,8 @@ public class MainViewModelTests : IDisposable
         Assert.Contains("Folder input", vm.ErrorMessage);
 
         vm.InputDirectory = _input;
+        Assert.Equal(Path.Combine(_input, "ocr-output"), vm.OutputDirectory); // auto-suggest
+        vm.OutputDirectory = "";
         await vm.StartOcrCommand.ExecuteAsync(null);
         Assert.Contains("Folder hasil", vm.ErrorMessage);
 
@@ -509,6 +524,160 @@ public class MainViewModelTests : IDisposable
         Assert.True(clean);
         Assert.NotNull(store.Saved);
         Assert.Equal("v1.0.4", store.Saved!.ImageTag);
+    }
+
+    [Fact]
+    public void NavigationCommands_SwitchPagesAndUpdateTitles()
+    {
+        var (vm, _, _, _, _, _, _) = CreateVm();
+        Assert.Equal(AppPage.Extract, vm.CurrentPage);
+        Assert.True(vm.IsExtractPage);
+        Assert.False(vm.IsProviderPage);
+        Assert.Contains("Ekstraksi", vm.CurrentPageTitle);
+
+        vm.GoProviderCommand.Execute(null);
+        Assert.True(vm.IsProviderPage);
+        Assert.False(vm.IsExtractPage);
+        Assert.Contains("Provider", vm.CurrentPageTitle);
+
+        vm.GoImageCommand.Execute(null);
+        Assert.True(vm.IsImagePage);
+        Assert.Contains("Image", vm.CurrentPageTitle);
+
+        vm.GoAboutCommand.Execute(null);
+        Assert.True(vm.IsAboutPage);
+        Assert.Contains("Tentang", vm.CurrentPageTitle);
+
+        vm.GoExtractCommand.Execute(null);
+        Assert.True(vm.IsExtractPage);
+        Assert.False(vm.IsAboutPage);
+    }
+
+    [Fact]
+    public void GpuFamilies_GroupByArchitectureAndSelectionUpdatesComputeOptionAndPrice()
+    {
+        var (vm, _, _, _, _, _, _) = CreateVm();
+
+        Assert.Equal(2, vm.GpuFamilies.Count);
+        Assert.Equal("sm_120 · Blackwell", vm.GpuFamilies[0].Title);
+        Assert.Equal("sm_89 · Ada", vm.GpuFamilies[1].Title);
+        Assert.Equal(4, vm.GpuFamilies[0].Options.Count);
+        Assert.Equal(4, vm.GpuFamilies[1].Options.Count);
+        Assert.Equal("sm120-5090", vm.SelectedComputeOption!.Key);
+        var selected = vm.GpuFamilies[0].Options.Single(o => o.Option.Key == "sm120-5090");
+        Assert.True(selected.IsSelected);
+        Assert.True(selected.HasBadge);
+        Assert.Contains("32 GB", selected.VramText);
+        Assert.Contains("$0.37/jam", selected.PriceText);
+
+        var rtx4090 = vm.GpuFamilies[1].Options.Single(o => o.Option.Key == "sm89-4090");
+        rtx4090.SelectCommand.Execute(null);
+
+        Assert.Equal("sm89-4090", vm.SelectedComputeOption!.Key);
+        Assert.True(rtx4090.IsSelected);
+        Assert.False(selected.IsSelected);
+        Assert.Contains("$0.25/jam", vm.ComputePriceText);
+
+        // Ganti provider: pilihan GPU yang sama tetap dipertahankan bila tersedia.
+        vm.SelectRunPodCommand.Execute(null);
+        Assert.True(vm.IsRunPodSelected);
+        Assert.Equal("sm89-4090", vm.SelectedComputeOption!.Key);
+        Assert.True(vm.GpuFamilies[1].Options.Single(o => o.Option.Key == "sm89-4090").IsSelected);
+
+        vm.SelectSaladCommand.Execute(null);
+        Assert.True(vm.IsSaladSelected);
+        Assert.Equal("sm89-4090", vm.SelectedComputeOption!.Key);
+    }
+
+    [Fact]
+    public async Task AutoOutput_SuggestsDefaultAndTracksInputUntilUserPicksOutput()
+    {
+        var (vm, _, _, _, picker, _, _) = CreateVm();
+        var secondInput = Path.Combine(_root, "in2");
+        var thirdInput = Path.Combine(_root, "in3");
+        picker.Results.Enqueue(_input);
+        picker.Results.Enqueue(secondInput);
+        picker.Results.Enqueue(_output);
+        picker.Results.Enqueue(thirdInput);
+
+        await vm.BrowseInputCommand.ExecuteAsync(null);
+        Assert.Equal(Path.Combine(_input, "ocr-output"), vm.OutputDirectory);
+
+        await vm.BrowseInputCommand.ExecuteAsync(null);
+        Assert.Equal(Path.Combine(secondInput, "ocr-output"), vm.OutputDirectory);
+
+        await vm.BrowseOutputCommand.ExecuteAsync(null);
+        Assert.Equal(_output, vm.OutputDirectory);
+
+        await vm.BrowseInputCommand.ExecuteAsync(null);
+        Assert.Equal(_output, vm.OutputDirectory);
+    }
+
+    [Fact]
+    public void Constructor_WithInputButNoOutput_AutoSuggestsOutput()
+    {
+        var settings = new AppSettings { InputDirectory = _input, OutputDirectory = "" };
+        var (vm, _, _, _, _, _, _) = CreateVm(settings);
+
+        Assert.Equal(Path.Combine(_input, "ocr-output"), vm.OutputDirectory);
+    }
+
+    [Fact]
+    public async Task TestConnection_ValidatesSelectedProviderAndReportsSuccessOrFailure()
+    {
+        var (vm, salad, _, _, _, _, _) = CreateVm();
+        vm.SaladOrganization = "my-org";
+        vm.SaladProject = "default";
+
+        await vm.TestConnectionCommand.ExecuteAsync(null);
+        Assert.Equal(0, salad.ValidateCalls);
+        Assert.True(vm.HasConnectionTestError);
+        Assert.Contains("API key", vm.ConnectionTestMessage);
+
+        vm.SaladApiKey = "salad-key";
+        await vm.TestConnectionCommand.ExecuteAsync(null);
+        Assert.Equal(1, salad.ValidateCalls);
+        Assert.True(vm.HasConnectionTestSuccess);
+        Assert.False(vm.HasConnectionTestError);
+        Assert.Contains("berhasil", vm.ConnectionTestMessage);
+
+        salad.ValidateException = new CloudProviderException(401, "SaladCloud HTTP 401: bad key");
+        await vm.TestConnectionCommand.ExecuteAsync(null);
+        Assert.Equal(2, salad.ValidateCalls);
+        Assert.True(vm.HasConnectionTestError);
+        Assert.False(vm.HasConnectionTestSuccess);
+        Assert.Contains("401", vm.ConnectionTestMessage);
+    }
+
+    [Fact]
+    public async Task SelectedImageTagDetails_ShowsDateAndDigestWhenAvailable()
+    {
+        var (vm, _, _, _, _, tags, _) = CreateVm();
+        Assert.False(vm.HasSelectedImageTagDetails);
+        Assert.Equal("", vm.SelectedImageTagDetails);
+
+        tags.Handler = () => Task.FromResult(new ImageTagCatalog
+        {
+            Tags = new[]
+            {
+                new ImageTagInfo
+                {
+                    Name = "v1.0.4",
+                    IsRecommended = true,
+                    LastUpdatedUtc = new DateTimeOffset(2026, 12, 30, 15, 48, 0, TimeSpan.Zero),
+                    Digest = "sha256:ccc",
+                },
+                new ImageTagInfo { Name = "v1.0.3" },
+            },
+        });
+        await vm.RefreshTagsCommand.ExecuteAsync(null);
+
+        Assert.True(vm.HasSelectedImageTagDetails);
+        Assert.Contains("2026-12-30", vm.SelectedImageTagDetails);
+        Assert.Contains("sha256:ccc", vm.SelectedImageTagDetails);
+
+        vm.SelectedImageTag = vm.ImageTags.Single(t => t.Name == "v1.0.3");
+        Assert.False(vm.HasSelectedImageTagDetails);
     }
 
     [Fact]

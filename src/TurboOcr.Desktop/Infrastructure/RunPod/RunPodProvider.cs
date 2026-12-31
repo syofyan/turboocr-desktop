@@ -19,21 +19,54 @@ public sealed class RunPodProvider : ICloudProvider
 
     static readonly Dictionary<string, string> GpuIds = new(StringComparer.OrdinalIgnoreCase)
     {
+        ["sm120-pro4000"] = "NVIDIA RTX PRO 4000 Blackwell",
+        ["sm120-pro4500"] = "NVIDIA RTX PRO 4500 Blackwell",
         ["sm120-5090"] = "NVIDIA GeForce RTX 5090",
+        ["sm89-ada5000"] = "NVIDIA RTX 5000 Ada Generation",
         ["sm89-4090"] = "NVIDIA GeForce RTX 4090",
+        ["sm89-ada6000"] = "NVIDIA RTX 6000 Ada Generation",
     };
+
+    const string FamilyBlackwell = "sm_120 · Blackwell";
+    const string FamilyAda = "sm_89 · Ada";
 
     static readonly IReadOnlyList<ComputeOption> Options = new[]
     {
         new ComputeOption
         {
-            Key = "sm120-5090", Title = "GeForce RTX 5090", Subtitle = "32 GB VRAM · RunPod",
-            VramGb = 32, PricePerHour = 1.39, DefaultConcurrency = 12,
+            Key = "sm120-pro4000", Title = "RTX PRO 4000 Blackwell", Subtitle = "24 GB VRAM",
+            FamilyKey = "sm_120", FamilyTitle = FamilyBlackwell,
+            VramGb = 24, PricePerHour = 0.57, DefaultConcurrency = 12,
         },
         new ComputeOption
         {
-            Key = "sm89-4090", Title = "GeForce RTX 4090", Subtitle = "24 GB VRAM · RunPod",
+            Key = "sm120-pro4500", Title = "RTX PRO 4500 Blackwell", Subtitle = "32 GB VRAM",
+            FamilyKey = "sm_120", FamilyTitle = FamilyBlackwell,
+            VramGb = 32, PricePerHour = 0.72, DefaultConcurrency = 12,
+        },
+        new ComputeOption
+        {
+            Key = "sm120-5090", Title = "GeForce RTX 5090", Subtitle = "32 GB VRAM",
+            FamilyKey = "sm_120", FamilyTitle = FamilyBlackwell,
+            VramGb = 32, PricePerHour = 1.39, DefaultConcurrency = 12, IsRecommended = true,
+        },
+        new ComputeOption
+        {
+            Key = "sm89-ada5000", Title = "RTX 5000 Ada", Subtitle = "32 GB VRAM",
+            FamilyKey = "sm_89", FamilyTitle = FamilyAda,
+            VramGb = 32, PricePerHour = 0.83, DefaultConcurrency = 12,
+        },
+        new ComputeOption
+        {
+            Key = "sm89-4090", Title = "GeForce RTX 4090", Subtitle = "24 GB VRAM",
+            FamilyKey = "sm_89", FamilyTitle = FamilyAda,
             VramGb = 24, PricePerHour = 0.89, DefaultConcurrency = 12,
+        },
+        new ComputeOption
+        {
+            Key = "sm89-ada6000", Title = "RTX 6000 Ada", Subtitle = "48 GB VRAM",
+            FamilyKey = "sm_89", FamilyTitle = FamilyAda,
+            VramGb = 48, PricePerHour = 1.09, DefaultConcurrency = 12,
         },
     };
 

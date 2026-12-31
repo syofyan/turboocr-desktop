@@ -18,9 +18,12 @@ public sealed class ComputeOption
     public string Key { get; init; } = "";
     public string Title { get; init; } = "";
     public string Subtitle { get; init; } = "";
+    public string FamilyKey { get; init; } = "";
+    public string FamilyTitle { get; init; } = "";
     public int VramGb { get; init; }
     public double PricePerHour { get; init; }
     public int DefaultConcurrency { get; init; } = 12;
+    public bool IsRecommended { get; init; }
 }
 
 /// <summary>Kredensial + konteks provider (RunPod: apiKey; SaladCloud: apiKey + org + project + country codes).</summary>

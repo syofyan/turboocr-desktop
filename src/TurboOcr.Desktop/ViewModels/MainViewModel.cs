@@ -8,6 +8,14 @@ using TurboOcr.Desktop.Domain;
 
 namespace TurboOcr.Desktop.ViewModels;
 
+public enum AppPage
+{
+    Extract,
+    Provider,
+    Image,
+    About,
+}
+
 public sealed class ProviderItem
 {
     public ICloudProvider Provider { get; }
@@ -17,6 +25,31 @@ public sealed class ProviderItem
     public string DisplayName => Provider.DisplayName;
 
     public override string ToString() => DisplayName;
+}
+
+public sealed partial class GpuOptionItem : ObservableObject
+{
+    public ComputeOption Option { get; }
+    public string Title => Option.Title;
+    public string VramText => Option.VramGb > 0 ? $"{Option.VramGb} GB VRAM" : Option.Subtitle;
+    public string PriceText => $"≈ ${Option.PricePerHour.ToString("0.00", CultureInfo.InvariantCulture)}/jam";
+    public string Badge => Option.IsRecommended ? "Rekomendasi" : "";
+    public bool HasBadge => Option.IsRecommended;
+    public IRelayCommand SelectCommand { get; }
+
+    [ObservableProperty] private bool _isSelected;
+
+    public GpuOptionItem(ComputeOption option, Action<GpuOptionItem> onSelect)
+    {
+        Option = option;
+        SelectCommand = new RelayCommand(() => onSelect(this));
+    }
+}
+
+public sealed class GpuFamilyGroup
+{
+    public string Title { get; init; } = "";
+    public IReadOnlyList<GpuOptionItem> Options { get; init; } = Array.Empty<GpuOptionItem>();
 }
 
 public sealed partial class MainViewModel : ObservableObject
@@ -34,10 +67,12 @@ public sealed partial class MainViewModel : ObservableObject
     Task<OcrJobSummary>? _jobTask;
     bool _suppressComputePreferred;
     bool _suppressTagPreferred;
+    string _lastAutoOutput = "";
 
     public IReadOnlyList<ProviderItem> Providers { get; }
     public IReadOnlyList<string> Priorities { get; } = new[] { "low", "medium", "high", "batch" };
 
+    [ObservableProperty] private AppPage _currentPage = AppPage.Extract;
     [ObservableProperty] private ProviderItem _selectedProvider;
 
     [ObservableProperty] private string _saladApiKey = "";
@@ -49,8 +84,14 @@ public sealed partial class MainViewModel : ObservableObject
     [ObservableProperty] private string _runPodApiKey = "";
 
     public ObservableCollection<ComputeOption> ComputeOptions { get; } = new();
+    public ObservableCollection<GpuFamilyGroup> GpuFamilies { get; } = new();
     [ObservableProperty] private ComputeOption? _selectedComputeOption;
     [ObservableProperty] private string _computePriceText = "";
+
+    [ObservableProperty] private bool _isTestingConnection;
+    [ObservableProperty] private string _connectionTestMessage = "";
+    [ObservableProperty] private bool _hasConnectionTestError;
+    [ObservableProperty] private bool _hasConnectionTestSuccess;
 
     public ObservableCollection<ImageTagInfo> ImageTags { get; } = new();
     [ObservableProperty] private ImageTagInfo? _selectedImageTag;
@@ -109,6 +150,11 @@ public sealed partial class MainViewModel : ObservableObject
         _runPodApiKey = _settings.RunPodApiKey;
         _inputDirectory = _settings.InputDirectory;
         _outputDirectory = _settings.OutputDirectory;
+        if (!string.IsNullOrWhiteSpace(_inputDirectory) && string.IsNullOrWhiteSpace(_outputDirectory))
+        {
+            _lastAutoOutput = Path.Combine(_inputDirectory, "ocr-output");
+            _outputDirectory = _lastAutoOutput;
+        }
         _includeSubfolders = _settings.IncludeSubfolders;
         _dpiText = _settings.Dpi.ToString(CultureInfo.InvariantCulture);
         _concurrencyText = _settings.Concurrency.ToString(CultureInfo.InvariantCulture);
@@ -121,6 +167,43 @@ public sealed partial class MainViewModel : ObservableObject
     public bool IsSaladSelected => string.Equals(SelectedProvider?.Provider.Key, "salad", StringComparison.OrdinalIgnoreCase);
     public bool IsRunPodSelected => string.Equals(SelectedProvider?.Provider.Key, "runpod", StringComparison.OrdinalIgnoreCase);
     public bool IsNotRunning => !IsRunning;
+
+    public bool IsExtractPage => CurrentPage == AppPage.Extract;
+    public bool IsProviderPage => CurrentPage == AppPage.Provider;
+    public bool IsImagePage => CurrentPage == AppPage.Image;
+    public bool IsAboutPage => CurrentPage == AppPage.About;
+
+    public string CurrentPageTitle => CurrentPage switch
+    {
+        AppPage.Provider => "Provider & GPU",
+        AppPage.Image => "Image TurboOCR",
+        AppPage.About => "Tentang & Kredit",
+        _ => "Ekstraksi PDF",
+    };
+
+    public string CurrentPageSubtitle => CurrentPage switch
+    {
+        AppPage.Provider => "Pilih provider cloud, isi kredensial, dan tentukan GPU yang dipakai.",
+        AppPage.Image => "Pilih versi image TurboOCR yang akan dijalankan di box.",
+        AppPage.About => "Kredit, privasi, auto-stop, dan lisensi aplikasi.",
+        _ => "Pilih folder PDF, tentukan format hasil, lalu mulai OCR.",
+    };
+
+    public string SelectedImageTagDetails
+    {
+        get
+        {
+            if (SelectedImageTag is not { } t) return "";
+            var parts = new List<string>();
+            if (t.LastUpdatedUtc is { } updated)
+                parts.Add($"Diperbarui {updated.UtcDateTime:yyyy-MM-dd HH:mm} UTC");
+            if (!string.IsNullOrWhiteSpace(t.Digest))
+                parts.Add($"Digest {t.Digest}");
+            return string.Join(" · ", parts);
+        }
+    }
+
+    public bool HasSelectedImageTagDetails => !string.IsNullOrWhiteSpace(SelectedImageTagDetails);
 
     public OutputFormat SelectedFormat => _format;
 
@@ -164,16 +247,41 @@ public sealed partial class MainViewModel : ObservableObject
         OnPropertyChanged(nameof(IsFormatBoth));
     }
 
+    partial void OnCurrentPageChanged(AppPage value)
+    {
+        OnPropertyChanged(nameof(IsExtractPage));
+        OnPropertyChanged(nameof(IsProviderPage));
+        OnPropertyChanged(nameof(IsImagePage));
+        OnPropertyChanged(nameof(IsAboutPage));
+        OnPropertyChanged(nameof(CurrentPageTitle));
+        OnPropertyChanged(nameof(CurrentPageSubtitle));
+    }
+
+    partial void OnInputDirectoryChanged(string value)
+    {
+        if (string.IsNullOrWhiteSpace(value)) return;
+        if (string.IsNullOrWhiteSpace(OutputDirectory) ||
+            string.Equals(OutputDirectory, _lastAutoOutput, StringComparison.Ordinal))
+        {
+            _lastAutoOutput = Path.Combine(value.Trim(), "ocr-output");
+            OutputDirectory = _lastAutoOutput;
+        }
+    }
+
     partial void OnSelectedProviderChanged(ProviderItem value)
     {
         OnPropertyChanged(nameof(IsSaladSelected));
         OnPropertyChanged(nameof(IsRunPodSelected));
+        HasConnectionTestError = false;
+        HasConnectionTestSuccess = false;
+        ConnectionTestMessage = "";
         PopulateComputeOptions();
     }
 
     partial void OnSelectedComputeOptionChanged(ComputeOption? value)
     {
         if (!_suppressComputePreferred && value != null) _preferredComputeKey = value.Key;
+        SyncGpuSelection(value?.Key);
         UpdateComputePriceText();
     }
 
@@ -183,6 +291,8 @@ public sealed partial class MainViewModel : ObservableObject
         ImageTagWarning = value?.Warning ?? "";
         HasImageTagWarning = !string.IsNullOrWhiteSpace(ImageTagWarning);
         OnPropertyChanged(nameof(SelectedImageRef));
+        OnPropertyChanged(nameof(SelectedImageTagDetails));
+        OnPropertyChanged(nameof(HasSelectedImageTagDetails));
     }
 
     partial void OnIsRunningChanged(bool value)
@@ -190,6 +300,97 @@ public sealed partial class MainViewModel : ObservableObject
         OnPropertyChanged(nameof(IsNotRunning));
         StartOcrCommand.NotifyCanExecuteChanged();
         CancelCommand.NotifyCanExecuteChanged();
+        TestConnectionCommand.NotifyCanExecuteChanged();
+    }
+
+    partial void OnIsTestingConnectionChanged(bool value) => TestConnectionCommand.NotifyCanExecuteChanged();
+
+    void SyncGpuSelection(string? selectedKey)
+    {
+        foreach (var item in GpuFamilies.SelectMany(f => f.Options))
+            item.IsSelected = string.Equals(item.Option.Key, selectedKey, StringComparison.OrdinalIgnoreCase);
+    }
+
+    void SelectGpuOption(GpuOptionItem item)
+    {
+        SelectedComputeOption = item.Option;
+    }
+
+    [RelayCommand]
+    void GoExtract()
+    {
+        SaveSettings();
+        CurrentPage = AppPage.Extract;
+    }
+
+    [RelayCommand]
+    void GoProvider()
+    {
+        SaveSettings();
+        CurrentPage = AppPage.Provider;
+    }
+
+    [RelayCommand]
+    void GoImage()
+    {
+        SaveSettings();
+        CurrentPage = AppPage.Image;
+    }
+
+    [RelayCommand]
+    void GoAbout()
+    {
+        SaveSettings();
+        CurrentPage = AppPage.About;
+    }
+
+    [RelayCommand]
+    void SelectSalad() => SelectProviderByKey("salad");
+
+    [RelayCommand]
+    void SelectRunPod() => SelectProviderByKey("runpod");
+
+    void SelectProviderByKey(string key)
+    {
+        var item = Providers.FirstOrDefault(p => p.Provider.Key.Equals(key, StringComparison.OrdinalIgnoreCase));
+        if (item != null && !ReferenceEquals(item, SelectedProvider))
+            SelectedProvider = item;
+    }
+
+    bool CanTestConnection => !IsRunning && !IsTestingConnection;
+
+    [RelayCommand(CanExecute = nameof(CanTestConnection))]
+    async Task TestConnectionAsync()
+    {
+        HasConnectionTestError = false;
+        HasConnectionTestSuccess = false;
+        ConnectionTestMessage = "";
+
+        var provider = SelectedProvider.Provider;
+        if (!TryBuildCredential(provider, out var credential, out var error))
+        {
+            ConnectionTestMessage = error;
+            HasConnectionTestError = true;
+            return;
+        }
+
+        IsTestingConnection = true;
+        ConnectionTestMessage = $"Menguji koneksi {provider.DisplayName}…";
+        try
+        {
+            await provider.ValidateCredentialsAsync(credential).ConfigureAwait(true);
+            ConnectionTestMessage = $"Koneksi {provider.DisplayName} berhasil. Kredensial valid.";
+            HasConnectionTestSuccess = true;
+        }
+        catch (Exception ex)
+        {
+            ConnectionTestMessage = $"Tes koneksi gagal: {ex.Message}";
+            HasConnectionTestError = true;
+        }
+        finally
+        {
+            IsTestingConnection = false;
+        }
     }
 
     partial void OnIsRefreshingTagsChanged(bool value) => RefreshTagsCommand.NotifyCanExecuteChanged();
@@ -197,11 +398,24 @@ public sealed partial class MainViewModel : ObservableObject
     void PopulateComputeOptions()
     {
         ComputeOptions.Clear();
+        GpuFamilies.Clear();
         var provider = SelectedProvider?.Provider;
         if (provider != null)
         {
             foreach (var option in provider.ComputeOptions)
                 ComputeOptions.Add(option);
+
+            foreach (var group in ComputeOptions.GroupBy(o => string.IsNullOrWhiteSpace(o.FamilyKey) ? "gpu" : o.FamilyKey))
+            {
+                var title = group.First().FamilyTitle;
+                if (string.IsNullOrWhiteSpace(title))
+                    title = group.Key;
+                GpuFamilies.Add(new GpuFamilyGroup
+                {
+                    Title = title,
+                    Options = group.Select(o => new GpuOptionItem(o, SelectGpuOption)).ToList(),
+                });
+            }
         }
         var selected = ComputeOptions.FirstOrDefault(o =>
                            o.Key.Equals(_preferredComputeKey, StringComparison.OrdinalIgnoreCase))
@@ -209,6 +423,7 @@ public sealed partial class MainViewModel : ObservableObject
         _suppressComputePreferred = true;
         try { SelectedComputeOption = selected; }
         finally { _suppressComputePreferred = false; }
+        SyncGpuSelection(selected?.Key);
         UpdateComputePriceText();
     }
 

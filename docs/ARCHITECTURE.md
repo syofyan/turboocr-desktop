@@ -21,6 +21,17 @@ src/TurboOcr.Desktop/
   Views/            MainWindow.axaml, AvaloniaFolderPicker
 ```
 
+## UI & navigasi
+
+`MainWindow.axaml` memakai sidebar kiri dengan empat halaman (`MainViewModel.CurrentPage`):
+
+- **Ekstraksi** — alur utama minimal: folder input/output (output otomatis `<input>/ocr-output` bila belum diisi), tiga kartu format (JSON/Markdown/Keduanya), expander `Opsi lanjutan` untuk DPI/concurrency, tombol mulai/batal, progress, ringkasan, dan warning.
+- **Provider & GPU** — kartu provider SaladCloud/RunPod, kredensial (opsi SaladCloud dilipat), tombol **Tes koneksi** (`ValidateCredentialsAsync`), dan pilihan GPU berkelompok per arsitektur (`sm_120 · Blackwell` / `sm_89 · Ada`) dalam kartu dengan estimasi harga; RTX 5090 ditandai rekomendasi.
+- **Image** — pilihan tag Docker Hub + Refresh, status fallback, tanggal update/digest tag terpilih, peringatan tag lama, dan image ref.
+- **Tentang & Kredit** — kredit upstream, disclaimer, privasi, auto-stop, dan lisensi.
+
+Settings disimpan saat pindah halaman, mulai OCR, dan saat aplikasi ditutup. Saat job berjalan dan window ditutup, `CloseCoordinator` menahan semua permintaan close berulang sampai `ShutdownAsync` (cancel + tunggu auto-stop) selesai.
+
 ## Alur job OCR
 
 1. `MainViewModel` memvalidasi input (kredensial provider, folder, tag image, DPI 50–300, concurrency 1–16), menyimpan settings, lalu memanggil `OcrJobService.RunAsync`.

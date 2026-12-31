@@ -20,20 +20,67 @@ public sealed class SaladCloudProvider : ICloudProvider
 
     static readonly Dictionary<string, string> GpuClassNames = new(StringComparer.OrdinalIgnoreCase)
     {
+        ["sm120-5060ti"] = "RTX 5060 Ti (16 GB)",
+        ["sm120-5070ti"] = "RTX 5070 Ti (16 GB)",
+        ["sm120-5080"] = "RTX 5080 (16 GB)",
         ["sm120-5090"] = "RTX 5090 (32 GB)",
+        ["sm89-4060ti"] = "RTX 4060 Ti (16 GB)",
+        ["sm89-4070ti-super"] = "RTX 4070 Ti Super (16 GB)",
+        ["sm89-4080"] = "RTX 4080 (16 GB)",
         ["sm89-4090"] = "RTX 4090 (24 GB)",
     };
+
+    const string FamilyBlackwell = "sm_120 · Blackwell";
+    const string FamilyAda = "sm_89 · Ada";
 
     static readonly IReadOnlyList<ComputeOption> Options = new[]
     {
         new ComputeOption
         {
-            Key = "sm120-5090", Title = "RTX 5090", Subtitle = "32 GB VRAM · SaladCloud",
-            VramGb = 32, PricePerHour = 0.37, DefaultConcurrency = 12,
+            Key = "sm120-5060ti", Title = "RTX 5060 Ti", Subtitle = "16 GB VRAM",
+            FamilyKey = "sm_120", FamilyTitle = FamilyBlackwell,
+            VramGb = 16, PricePerHour = 0.10, DefaultConcurrency = 12,
         },
         new ComputeOption
         {
-            Key = "sm89-4090", Title = "RTX 4090", Subtitle = "24 GB VRAM · SaladCloud",
+            Key = "sm120-5070ti", Title = "RTX 5070 Ti", Subtitle = "16 GB VRAM",
+            FamilyKey = "sm_120", FamilyTitle = FamilyBlackwell,
+            VramGb = 16, PricePerHour = 0.16, DefaultConcurrency = 12,
+        },
+        new ComputeOption
+        {
+            Key = "sm120-5080", Title = "RTX 5080", Subtitle = "16 GB VRAM",
+            FamilyKey = "sm_120", FamilyTitle = FamilyBlackwell,
+            VramGb = 16, PricePerHour = 0.21, DefaultConcurrency = 12,
+        },
+        new ComputeOption
+        {
+            Key = "sm120-5090", Title = "RTX 5090", Subtitle = "32 GB VRAM",
+            FamilyKey = "sm_120", FamilyTitle = FamilyBlackwell,
+            VramGb = 32, PricePerHour = 0.37, DefaultConcurrency = 12, IsRecommended = true,
+        },
+        new ComputeOption
+        {
+            Key = "sm89-4060ti", Title = "RTX 4060 Ti", Subtitle = "16 GB VRAM",
+            FamilyKey = "sm_89", FamilyTitle = FamilyAda,
+            VramGb = 16, PricePerHour = 0.10, DefaultConcurrency = 12,
+        },
+        new ComputeOption
+        {
+            Key = "sm89-4070ti-super", Title = "RTX 4070 Ti Super", Subtitle = "16 GB VRAM",
+            FamilyKey = "sm_89", FamilyTitle = FamilyAda,
+            VramGb = 16, PricePerHour = 0.14, DefaultConcurrency = 12,
+        },
+        new ComputeOption
+        {
+            Key = "sm89-4080", Title = "RTX 4080", Subtitle = "16 GB VRAM",
+            FamilyKey = "sm_89", FamilyTitle = FamilyAda,
+            VramGb = 16, PricePerHour = 0.16, DefaultConcurrency = 12,
+        },
+        new ComputeOption
+        {
+            Key = "sm89-4090", Title = "RTX 4090", Subtitle = "24 GB VRAM",
+            FamilyKey = "sm_89", FamilyTitle = FamilyAda,
             VramGb = 24, PricePerHour = 0.25, DefaultConcurrency = 12,
         },
     };

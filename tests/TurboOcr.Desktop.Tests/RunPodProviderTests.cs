@@ -248,6 +248,63 @@ public class RunPodProviderTests
     }
 
     [Fact]
+    public void ComputeOptions_IncludeAllRequestedBlackwellAndAdaOptions()
+    {
+        var provider = new RunPodProvider(new HttpClient(new FakeHttp((_, _) => new HttpResponseMessage(HttpStatusCode.OK))), Base);
+
+        Assert.Equal(
+            new[]
+            {
+                ("sm120-pro4000", "sm_120", "24 GB VRAM", 0.57),
+                ("sm120-pro4500", "sm_120", "32 GB VRAM", 0.72),
+                ("sm120-5090", "sm_120", "32 GB VRAM", 1.39),
+                ("sm89-ada5000", "sm_89", "32 GB VRAM", 0.83),
+                ("sm89-4090", "sm_89", "24 GB VRAM", 0.89),
+                ("sm89-ada6000", "sm_89", "48 GB VRAM", 1.09),
+            },
+            provider.ComputeOptions.Select(o => (o.Key, o.FamilyKey, o.Subtitle, o.PricePerHour)));
+        Assert.Equal(3, provider.ComputeOptions.Count(o => o.FamilyTitle == "sm_120 · Blackwell"));
+        Assert.Equal(3, provider.ComputeOptions.Count(o => o.FamilyTitle == "sm_89 · Ada"));
+        Assert.Single(provider.ComputeOptions, o => o.IsRecommended && o.Key == "sm120-5090");
+    }
+
+    [Theory]
+    [InlineData("sm120-pro4000", "NVIDIA RTX PRO 4000 Blackwell")]
+    [InlineData("sm120-pro4500", "NVIDIA RTX PRO 4500 Blackwell")]
+    [InlineData("sm120-5090", "NVIDIA GeForce RTX 5090")]
+    [InlineData("sm89-ada5000", "NVIDIA RTX 5000 Ada Generation")]
+    [InlineData("sm89-4090", "NVIDIA GeForce RTX 4090")]
+    [InlineData("sm89-ada6000", "NVIDIA RTX 6000 Ada Generation")]
+    public async Task CreateWorkspace_MapsEachOptionToRunPodGpuId(string optionKey, string expectedGpuId)
+    {
+        string? body = null;
+        var http = new FakeHttp((req, _) =>
+        {
+            if (req.Method == HttpMethod.Post)
+            {
+                body = req.Content!.ReadAsStringAsync().GetAwaiter().GetResult();
+                return FakeHttp.Json(PodJson);
+            }
+            return FakeHttp.Text("unexpected", HttpStatusCode.NotFound);
+        });
+        var provider = new RunPodProvider(new HttpClient(http), Base);
+        var spec = new WorkspaceSpec
+        {
+            Name = "turboocr-test",
+            Image = "kapteng/dtractor-turboocr:v1.0.4",
+            ComputeOptionKey = optionKey,
+            Environment = new Dictionary<string, string> { ["TURBOOCR_API_KEY"] = "box-key" },
+            DiskGb = 50,
+            ExposedPort = 8090,
+        };
+
+        await provider.CreateWorkspaceAsync(Cred(), spec);
+
+        using var doc = JsonDocument.Parse(body!);
+        Assert.Equal(expectedGpuId, doc.RootElement.GetProperty("gpu").GetProperty("id").GetString());
+    }
+
+    [Fact]
     public void Metadata_ReflectsRunPodBillingAndGpuOptions()
     {
         var provider = new RunPodProvider(new HttpClient(new FakeHttp((_, _) => new HttpResponseMessage(HttpStatusCode.OK))), Base);

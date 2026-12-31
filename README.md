@@ -13,7 +13,8 @@ Aplikasi desktop open source (MIT) untuk **OCR batch dokumen PDF bertabel** seka
 
 ## Fitur
 
-- **Batch PDF**: pilih folder input, opsional sertakan subfolder (rekursif). Hanya file `.pdf` yang diproses, dengan urutan deterministik.
+- **UI sederhana dengan sidebar**: halaman **Ekstraksi** (alur utama), **Provider & GPU**, **Image**, dan **Tentang & Kredit**. Pengaturan lanjutan (DPI/concurrency, country codes/priority) dilipat agar tidak mengintimidasi.
+- **Batch PDF**: pilih folder input, opsional sertakan subfolder (rekursif). Folder hasil otomatis disarankan `<folder input>/ocr-output`. Hanya file `.pdf` yang diproses, dengan urutan deterministik.
 - **Output fleksibel**:
   - **JSON** — `POST /ocr/pdf?mode=ocr&layout=1&tables=1&dpi=120` (teks + confidence + bounding box + layout + tabel HTML).
   - **Markdown** — `POST /ocr/pdf?markdown=1&as_pages=1&dpi=120&mode=ocr` (HTML `<table>` langsung dari server; bukan konversi dari JSON).
@@ -22,6 +23,10 @@ Aplikasi desktop open source (MIT) untuk **OCR batch dokumen PDF bertabel** seka
 - **Provider GPU cloud** dengan pola adapter yang sama:
   - **SaladCloud** (Container Group): start/stop lewat API, container group dihapus setelah batch.
   - **RunPod** (Pod): pod dibuat dan di-terminate setelah batch; proxy URL mengikuti port OCR **8090** (`https://<pod-id>-8090.proxy.runpod.net`).
+  - Tombol **Tes koneksi** untuk memvalidasi API key sebelum mulai.
+- **Pilihan GPU per arsitektur** (kartu pilihan, RTX 5090 ditandai rekomendasi):
+  - **SaladCloud** — `sm_120` (Blackwell): RTX 5060 Ti 16GB, RTX 5070 Ti 16GB, RTX 5080 16GB, RTX 5090 32GB. `sm_89` (Ada): RTX 4060 Ti 16GB, RTX 4070 Ti Super 16GB, RTX 4080 16GB, RTX 4090 24GB.
+  - **RunPod** — `sm_120` (Blackwell): RTX PRO 4000 Blackwell 24GB, RTX PRO 4500 Blackwell 32GB, GeForce RTX 5090 32GB. `sm_89` (Ada): RTX 5000 Ada 32GB, GeForce RTX 4090 24GB, RTX 6000 Ada 48GB.
 - **Image TurboOCR**: repository `kapteng/dtractor-turboocr`; tag diambil dari Docker Hub API publik, difilter semver `vX.Y.Z`, diurutkan terbaru, dengan fallback bawaan (`v1.0.4`, ditandai *direkomendasikan*) saat offline/rate-limit. Tag bermasalah (mis. `v1.0.0`) diberi peringatan.
 - **Pengaturan**: provider & kredensial, pilihan tag image, GPU, folder input/output, subfolder, format output, DPI (default `120`, rentang `50–300`), concurrency (default `12`, rentang `1–16`).
 - **Progres & ringkasan**: `file · halaman · waktu`, ringkasan jumlah file/halaman/halaman bertabel/gagal, durasi, estimasi biaya box, peringatan file dengan 0 tabel dan daftar file gagal.
@@ -61,12 +66,22 @@ Biaya praktis mulai saat container berjalan (termasuk starting image). Image Tur
 
 Harga GPU di aplikasi adalah tarif statis untuk **estimasi** (bukan billing resmi provider; tagihan sebenarnya mengikuti dashboard masing-masing provider). Harga default di kode:
 
-| Provider | GPU | Harga estimasi |
-|---|---|---:|
-| SaladCloud | RTX 5090 (32 GB) | $0.37/jam |
-| SaladCloud | RTX 4090 (24 GB) | $0.25/jam |
-| RunPod | RTX 5090 (32 GB) | $1.39/jam |
-| RunPod | RTX 4090 (24 GB) | $0.89/jam |
+| Provider | Arsitektur | GPU | VRAM | Harga estimasi |
+|---|---|---|---:|---:|
+| SaladCloud | `sm_120` | RTX 5060 Ti | 16 GB | $0.10/jam |
+| SaladCloud | `sm_120` | RTX 5070 Ti | 16 GB | $0.16/jam |
+| SaladCloud | `sm_120` | RTX 5080 | 16 GB | $0.21/jam |
+| SaladCloud | `sm_120` | RTX 5090 | 32 GB | $0.37/jam |
+| SaladCloud | `sm_89` | RTX 4060 Ti | 16 GB | $0.10/jam |
+| SaladCloud | `sm_89` | RTX 4070 Ti Super | 16 GB | $0.14/jam |
+| SaladCloud | `sm_89` | RTX 4080 | 16 GB | $0.16/jam |
+| SaladCloud | `sm_89` | RTX 4090 | 24 GB | $0.25/jam |
+| RunPod | `sm_120` | RTX PRO 4000 Blackwell | 24 GB | $0.57/jam |
+| RunPod | `sm_120` | RTX PRO 4500 Blackwell | 32 GB | $0.72/jam |
+| RunPod | `sm_120` | GeForce RTX 5090 | 32 GB | $1.39/jam |
+| RunPod | `sm_89` | RTX 5000 Ada | 32 GB | $0.83/jam |
+| RunPod | `sm_89` | GeForce RTX 4090 | 24 GB | $0.89/jam |
+| RunPod | `sm_89` | RTX 6000 Ada | 48 GB | $1.09/jam |
 
 Benchmark acuan (100 PDF, 442 halaman, RTX 5090, waktu proses dari klien belum termasuk provisioning & upload):
 

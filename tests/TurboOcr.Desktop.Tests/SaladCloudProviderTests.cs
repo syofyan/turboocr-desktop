@@ -299,6 +299,76 @@ public class SaladCloudProviderTests
     }
 
     [Fact]
+    public void ComputeOptions_IncludeAllRequestedBlackwellAndAdaClasses()
+    {
+        var provider = new SaladCloudProvider(new HttpClient(new FakeHttp((_, _) => new HttpResponseMessage(HttpStatusCode.OK))), Base);
+
+        Assert.Equal(
+            new[]
+            {
+                ("sm120-5060ti", "sm_120", "16 GB VRAM", 0.10),
+                ("sm120-5070ti", "sm_120", "16 GB VRAM", 0.16),
+                ("sm120-5080", "sm_120", "16 GB VRAM", 0.21),
+                ("sm120-5090", "sm_120", "32 GB VRAM", 0.37),
+                ("sm89-4060ti", "sm_89", "16 GB VRAM", 0.10),
+                ("sm89-4070ti-super", "sm_89", "16 GB VRAM", 0.14),
+                ("sm89-4080", "sm_89", "16 GB VRAM", 0.16),
+                ("sm89-4090", "sm_89", "24 GB VRAM", 0.25),
+            },
+            provider.ComputeOptions.Select(o => (o.Key, o.FamilyKey, o.Subtitle, o.PricePerHour)));
+        Assert.Contains(provider.ComputeOptions, o => o.FamilyTitle == "sm_120 · Blackwell");
+        Assert.Contains(provider.ComputeOptions, o => o.FamilyTitle == "sm_89 · Ada");
+        Assert.Single(provider.ComputeOptions, o => o.IsRecommended);
+        Assert.Equal("sm120-5090", provider.ComputeOptions.Single(o => o.IsRecommended).Key);
+        Assert.All(provider.ComputeOptions, o => Assert.False(string.IsNullOrWhiteSpace(o.FamilyTitle)));
+    }
+
+    [Fact]
+    public async Task CreateWorkspace_NewGpuOption_MapsToExactSaladCatalogClass()
+    {
+        const string catalog = """
+        {"items":[
+          {"id":"cls-5060ti","name":"RTX 5060 Ti (16 GB)","prices":[{"priority":"low","price":"0.10"}]},
+          {"id":"cls-4070tis","name":"RTX 4070 Ti Super (16 GB)","prices":[{"priority":"low","price":"0.14"}]}
+        ]}
+        """;
+        string? createBody = null;
+        var http = new FakeHttp((req, _) =>
+        {
+            var path = req.RequestUri!.PathAndQuery;
+            if (req.Method == HttpMethod.Get && path.EndsWith("/gpu-classes"))
+                return FakeHttp.Json(catalog);
+            if (req.Method == HttpMethod.Post && path.EndsWith("/containers"))
+            {
+                createBody = req.Content!.ReadAsStringAsync().GetAwaiter().GetResult();
+                return FakeHttp.Json(ContainerJson("turboocr-test", "pending"), HttpStatusCode.Created);
+            }
+            if (req.Method == HttpMethod.Get && path.EndsWith("/containers/turboocr-test"))
+                return FakeHttp.Json(ContainerJson("turboocr-test", "stopped"));
+            if (req.Method == HttpMethod.Post && path.EndsWith("/start"))
+                return FakeHttp.Text("{}", HttpStatusCode.OK, "application/json");
+            return FakeHttp.Text("unexpected " + req.Method + " " + path, HttpStatusCode.NotFound);
+        });
+        var provider = new SaladCloudProvider(new HttpClient(http), Base, (_, _) => Task.CompletedTask);
+        var spec = new WorkspaceSpec
+        {
+            Name = "turboocr-test",
+            Image = "kapteng/dtractor-turboocr:v1.0.4",
+            ComputeOptionKey = "sm120-5060ti",
+            Environment = new Dictionary<string, string> { ["TURBOOCR_API_KEY"] = "box-key-123" },
+            DiskGb = 50,
+            ExposedPort = 8090,
+        };
+
+        var ws = await provider.CreateWorkspaceAsync(Cred(), spec);
+
+        Assert.Equal("sm120-5060ti", ws.ComputeOptionKey);
+        using var doc = JsonDocument.Parse(createBody!);
+        Assert.Equal("cls-5060ti",
+            doc.RootElement.GetProperty("container").GetProperty("resources").GetProperty("gpu_classes")[0].GetString());
+    }
+
+    [Fact]
     public async Task CreateWorkspace_UnknownGpuClass_Throws()
     {
         var http = new FakeHttp((_, _) => FakeHttp.Json(CatalogJson));
