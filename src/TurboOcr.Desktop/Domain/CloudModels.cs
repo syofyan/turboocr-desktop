@@ -23,6 +23,21 @@ public sealed class ComputeOption
     public int VramGb { get; init; }
     public double PricePerHour { get; init; }
     public int DefaultConcurrency { get; init; } = 12;
+    /// <summary>Jumlah slot pipeline OCR yang dikirim ke box lewat env PIPELINE_POOL_SIZE.</summary>
+    public int PipelinePoolSize => PipelinePool.ForVramGb(VramGb);
+}
+
+/// <summary>
+/// Mapping pool pipeline TurboOCR berdasarkan total VRAM GPU (sumber kebenaran di desktop).
+/// 8 GB → 1, 12 GB → 2, 16 GB → 2, 24 GB → 3, 32 GB ke atas → 4.
+/// </summary>
+public static class PipelinePool
+{
+    public static int ForVramGb(int vramGb) =>
+        vramGb >= 32 ? 4 :
+        vramGb >= 24 ? 3 :
+        vramGb >= 12 ? 2 :
+        1;
 }
 
 /// <summary>Harga live + ketersediaan satu ComputeOption dari katalog provider.</summary>

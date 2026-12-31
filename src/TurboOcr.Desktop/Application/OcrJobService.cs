@@ -1,4 +1,5 @@
 using System.Diagnostics;
+using System.Globalization;
 using System.Security.Cryptography;
 using TurboOcr.Desktop.Application.Ports;
 using TurboOcr.Desktop.Domain;
@@ -160,6 +161,9 @@ public sealed class OcrJobService
             ct.ThrowIfCancellationRequested();
             boxKey = _apiKeyGenerator();
             var env = request.Provider.BuildEnvironment(boxKey);
+            // Desktop yang menentukan ukuran pool pipeline berdasarkan VRAM GPU terpilih
+            // (override eksplisit; entrypoint image memakai env ini bila ada).
+            env["PIPELINE_POOL_SIZE"] = request.ComputeOption.PipelinePoolSize.ToString(CultureInfo.InvariantCulture);
             var spec = new WorkspaceSpec
             {
                 Name = GenerateWorkspaceName(),

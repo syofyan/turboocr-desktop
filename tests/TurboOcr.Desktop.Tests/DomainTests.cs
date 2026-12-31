@@ -56,6 +56,19 @@ public class DomainTests
         Assert.Equal(OutputFormat.Both, OutputFormats.Parse(new AppSettings().OutputFormat));
     }
 
+    [Theory]
+    [InlineData(8, 1)]
+    [InlineData(12, 2)]
+    [InlineData(16, 2)]
+    [InlineData(24, 3)]
+    [InlineData(32, 4)]
+    [InlineData(48, 4)]
+    public void PipelinePool_MapsVramToPoolSize(int vramGb, int expectedPool)
+    {
+        Assert.Equal(expectedPool, PipelinePool.ForVramGb(vramGb));
+        Assert.Equal(expectedPool, new ComputeOption { VramGb = vramGb }.PipelinePoolSize);
+    }
+
     [Fact]
     public void ImageCatalog_Default_RecommendsV104WithBuildRef()
     {

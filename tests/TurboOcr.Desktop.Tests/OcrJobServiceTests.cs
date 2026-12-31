@@ -77,7 +77,7 @@ public class OcrJobServiceTests : IDisposable
         public bool BillsFromRequestStart => true;
         public IReadOnlyList<ComputeOption> ComputeOptions { get; } = new[]
         {
-            new ComputeOption { Key = "sm120-5090", Title = "RTX 5090", PricePerHour = 0.36, DefaultConcurrency = 12 },
+            new ComputeOption { Key = "sm120-5090", Title = "RTX 5090", VramGb = 32, PricePerHour = 0.36, DefaultConcurrency = 12 },
         };
         public List<WorkspaceSpec> Specs { get; } = new();
         public List<string> Terminated { get; } = new();
@@ -424,7 +424,8 @@ public class OcrJobServiceTests : IDisposable
         Assert.DoesNotContain(factory.Client.Calls, c => c.Contains("big.pdf"));
         Assert.Equal("box-1", Assert.Single(provider.Terminated));
         Assert.Equal(2, progress.Items.Last().TotalFiles);
-        Assert.Single(provider.Specs[0].Environment);
+        Assert.Equal(2, provider.Specs[0].Environment.Count);
+        Assert.Equal("4", provider.Specs[0].Environment["PIPELINE_POOL_SIZE"]);
     }
 
     [Fact]

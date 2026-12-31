@@ -107,7 +107,7 @@ Angka di atas hanya perkiraan; provisioning bisa lebih lama tergantung region/ke
 
 ## Auto-stop
 
-- Box dibuat dengan API key TurboOCR acak per sesi (`TURBOOCR_API_KEY`, 32 byte acak, di-inject via env provider).
+- Box dibuat dengan API key TurboOCR acak per sesi (`TURBOOCR_API_KEY`, 32 byte acak, di-inject via env provider). Ukuran pool pipeline ditentukan desktop via env `PIPELINE_POOL_SIZE` mengikuti VRAM GPU: **8 GB→1, 12 GB→2, 16 GB→2, 24 GB→3, 32 GB ke atas→4**.
 - Saat batch selesai — **sukses, error per file, gagal provisioning setelah box dibuat, timeout, atau dibatalkan** — aplikasi memanggil `TerminateWorkspaceAsync` di blok `finally` (retry 3×) untuk **langsung menghapus** resource: `DELETE` container group di SaladCloud atau `DELETE` pod di RunPod. Tidak ada fallback stop; bila 3 percobaan tetap gagal, ringkasan menampilkan peringatan agar user menghapus manual di dashboard provider.
 - Pembuatan box yang gagal setelah request terkirim juga dibersihkan langsung: SaladCloud menghapus container group berdasarkan nama, RunPod mencari pod berdasarkan nama lalu menghapusnya.
 - SaladCloud memakai `restart_policy: never` agar box tidak restart-loop saat startup gagal.
