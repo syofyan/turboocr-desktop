@@ -1,0 +1,178 @@
+using System.Net;
+using System.Text.Json;
+using TurboOcr.Desktop.Domain;
+using TurboOcr.Desktop.Infrastructure.RunPod;
+using Xunit;
+
+namespace TurboOcr.Desktop.Tests;
+
+public class RunPodProviderTests
+{
+    const string Base = "https://api.runpod.io";
+    const string PodJson = """
+    {
+      "id":"pod-123","name":"turboocr-test","status":"RUNNING",
+      "image":"kapteng/dtractor-turboocr:v1.0.4","createdAt":"2026-12-31T01:02:03Z",
+      "gpu":{"id":"NVIDIA GeForce RTX 5090"},
+      "runtime":{"uptime":42}
+    }
+    """;
+
+    static ProviderCredential Cred() => new() { ApiKey = "rp-secret" };
+
+    static WorkspaceSpec Spec() => new()
+    {
+        Name = "turboocr-test",
+        Image = "kapteng/dtractor-turboocr:v1.0.4",
+        ComputeOptionKey = "sm120-5090",
+        Environment = new Dictionary<string, string> { ["TURBOOCR_API_KEY"] = "box-key" },
+        DiskGb = 50,
+        ExposedPort = 8090,
+    };
+
+    [Fact]
+    public async Task CreateWorkspace_PostsPodWithExposedPort8090AndBuildsProxyUrlOn8090()
+    {
+        string? body = null;
+        var http = new FakeHttp((req, _) =>
+        {
+            if (req.Method == HttpMethod.Post && req.RequestUri!.AbsolutePath == "/v2/pods")
+            {
+                body = req.Content!.ReadAsStringAsync().GetAwaiter().GetResult();
+                return FakeHttp.Json(PodJson, HttpStatusCode.Created);
+            }
+            return FakeHttp.Text("unexpected", HttpStatusCode.NotFound);
+        });
+        var provider = new RunPodProvider(new HttpClient(http), Base);
+
+        var ws = await provider.CreateWorkspaceAsync(Cred(), Spec());
+
+        Assert.Equal("pod-123", ws.Id);
+        Assert.Equal("runpod", ws.ProviderKey);
+        Assert.Equal("https://pod-123-8090.proxy.runpod.net", ws.ProxyBaseUrl);
+        Assert.Equal("kapteng/dtractor-turboocr:v1.0.4", ws.Image);
+        Assert.Equal("sm120-5090", ws.ComputeOptionKey);
+        Assert.Equal(WorkspaceStatus.Running, ws.Status);
+        Assert.Equal(DateTimeOffset.Parse("2026-12-31T01:02:03Z"), ws.CreatedAtUtc);
+
+        using var doc = JsonDocument.Parse(body!);
+        var root = doc.RootElement;
+        Assert.Equal("turboocr-test", root.GetProperty("name").GetString());
+        Assert.Equal("kapteng/dtractor-turboocr:v1.0.4", root.GetProperty("image").GetString());
+        Assert.Equal("SECURE", root.GetProperty("cloud").GetString());
+        Assert.Equal(50, root.GetProperty("disk").GetInt32());
+        Assert.Equal("NVIDIA GeForce RTX 5090", root.GetProperty("gpu").GetProperty("id").GetString());
+        Assert.Equal(1, root.GetProperty("gpu").GetProperty("count").GetInt32());
+        Assert.Equal("8090/http", root.GetProperty("ports")[0].GetString());
+        Assert.Equal("box-key", root.GetProperty("env").GetProperty("TURBOOCR_API_KEY").GetString());
+
+        var req = http.Requests[0];
+        Assert.Equal("Bearer", req.Headers.Authorization!.Scheme);
+        Assert.Equal("rp-secret", req.Headers.Authorization!.Parameter);
+    }
+
+    [Fact]
+    public async Task CreateWorkspace_CustomProxyPort_IsParameterized()
+    {
+        var http = new FakeHttp((_, _) => FakeHttp.Json(PodJson));
+        var provider = new RunPodProvider(new HttpClient(http), Base, proxyPort: 9090);
+
+        var ws = await provider.CreateWorkspaceAsync(Cred(), Spec());
+
+        Assert.Equal("https://pod-123-9090.proxy.runpod.net", ws.ProxyBaseUrl);
+    }
+
+    [Fact]
+    public async Task CreateWorkspace_UnknownComputeOption_Throws()
+    {
+        var http = new FakeHttp((_, _) => FakeHttp.Json(PodJson));
+        var provider = new RunPodProvider(new HttpClient(http), Base);
+        var spec = new WorkspaceSpec { Name = "x", Image = "img", ComputeOptionKey = "nope", Environment = new() };
+
+        await Assert.ThrowsAsync<CloudProviderException>(() => provider.CreateWorkspaceAsync(Cred(), spec));
+        Assert.Empty(http.Requests);
+    }
+
+    [Fact]
+    public async Task CreateWorkspace_ErrorResponse_ParsesMessageWithoutLeakingKey()
+    {
+        var http = new FakeHttp((_, _) =>
+            FakeHttp.Json("{\"title\":\"Bad Request\",\"detail\":\"insufficient balance\"}", HttpStatusCode.BadRequest));
+        var provider = new RunPodProvider(new HttpClient(http), Base);
+
+        var ex = await Assert.ThrowsAsync<CloudProviderException>(() => provider.CreateWorkspaceAsync(Cred(), Spec()));
+
+        Assert.Equal(400, ex.StatusCode);
+        Assert.Contains("RunPod HTTP 400", ex.Message);
+        Assert.Contains("insufficient balance", ex.Message);
+        Assert.DoesNotContain("rp-secret", ex.Message);
+    }
+
+    [Fact]
+    public async Task ValidateCredentials_RequiresKeyAndCallsPodsEndpoint()
+    {
+        var http = new FakeHttp((_, _) => FakeHttp.Json("{\"pods\":[]}"));
+        var provider = new RunPodProvider(new HttpClient(http), Base);
+
+        await provider.ValidateCredentialsAsync(Cred());
+
+        Assert.Equal($"{Base}/v2/pods", http.Requests[0].RequestUri!.ToString());
+        Assert.Equal("rp-secret", http.Requests[0].Headers.Authorization!.Parameter);
+        await Assert.ThrowsAsync<CloudProviderException>(() => provider.ValidateCredentialsAsync(new ProviderCredential { ApiKey = "" }));
+    }
+
+    [Fact]
+    public async Task GetWorkspace_404ReturnsNull_AndParsesStoppedStatus()
+    {
+        var http = new FakeHttp((req, _) =>
+            req.RequestUri!.AbsolutePath.EndsWith("/missing")
+                ? new HttpResponseMessage(HttpStatusCode.NotFound)
+                : FakeHttp.Json(PodJson.Replace("RUNNING", "EXITED")));
+        var provider = new RunPodProvider(new HttpClient(http), Base);
+
+        Assert.Null(await provider.GetWorkspaceAsync(Cred(), "missing"));
+        var ws = await provider.GetWorkspaceAsync(Cred(), "pod-123");
+        Assert.NotNull(ws);
+        Assert.Equal(WorkspaceStatus.Stopped, ws!.Status);
+        Assert.Equal("https://pod-123-8090.proxy.runpod.net", ws.ProxyBaseUrl);
+    }
+
+    [Fact]
+    public async Task Lifecycle_StartStopTerminate_CallExpectedEndpointsAndTolerate404()
+    {
+        var calls = new List<string>();
+        var bodies = new List<string>();
+        var http = new FakeHttp((req, _) =>
+        {
+            calls.Add($"{req.Method} {req.RequestUri!.AbsolutePath}");
+            if (req.Content != null) bodies.Add(req.Content.ReadAsStringAsync().GetAwaiter().GetResult());
+            if (req.Method == HttpMethod.Delete) return new HttpResponseMessage(HttpStatusCode.NotFound);
+            return new HttpResponseMessage(HttpStatusCode.OK);
+        });
+        var provider = new RunPodProvider(new HttpClient(http), Base);
+
+        await provider.StartWorkspaceAsync(Cred(), "pod-123");
+        await provider.StopWorkspaceAsync(Cred(), "pod-123");
+        await provider.TerminateWorkspaceAsync(Cred(), "pod-123");
+
+        Assert.Equal(new[]
+        {
+            "POST /v2/pods/pod-123/action",
+            "POST /v2/pods/pod-123/action",
+            "DELETE /v2/pods/pod-123",
+        }, calls);
+        Assert.Equal("{\"action\":\"start\"}", bodies[0]);
+        Assert.Equal("{\"action\":\"stop\"}", bodies[1]);
+    }
+
+    [Fact]
+    public void Metadata_ReflectsRunPodBillingAndGpuOptions()
+    {
+        var provider = new RunPodProvider(new HttpClient(new FakeHttp((_, _) => new HttpResponseMessage(HttpStatusCode.OK))), Base);
+
+        Assert.True(provider.BillsFromRequestStart);
+        Assert.Contains(provider.ComputeOptions, o => o.Key == "sm120-5090");
+        Assert.Equal("box-key", provider.BuildEnvironment("box-key")["TURBOOCR_API_KEY"]);
+        Assert.Empty(provider.BuildProxyHeaders(Cred()));
+    }
+}
