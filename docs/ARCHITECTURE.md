@@ -23,11 +23,11 @@ src/TurboOcr.Desktop/
 
 ## UI & navigasi
 
-`MainWindow.axaml` memakai sidebar kiri dengan empat halaman (`MainViewModel.CurrentPage`):
+`MainWindow.axaml` memakai sidebar kiri dengan tiga halaman (`MainViewModel.CurrentPage`):
 
 - **Ekstraksi** — alur utama minimal: kartu **Pilih Folder** untuk folder input (dialog folder atau drag & drop folder/file ke kartu; `DropPathResolver` menentukan folder, `MainWindow` menangani event drag/drop Avalonia 12), folder output (otomatis `<input>/ocr-output` bila belum diisi), tiga kartu format (JSON/Markdown/Keduanya), expander `Opsi lanjutan` untuk DPI/concurrency, tombol mulai/batal, progress, ringkasan, dan warning.
 - **Provider & GPU** — kartu provider SaladCloud/RunPod, kredensial (opsi SaladCloud dilipat), tombol **Tes koneksi** (`ValidateCredentialsAsync`), preset **Standar** / **Cepat** yang mengikuti provider (SaladCloud: RTX 4090 / RTX 5090; RunPod: RTX PRO 4000 Blackwell / RTX PRO 4500 Blackwell), tombol **Perbarui Harga & Stok** (`GetLivePricingAsync` → badge `LIVE`/`ESTIMASI` + stok), dan daftar GPU berkelompok per arsitektur (`Blackwell · sm_120` / `Ada · sm_89`) dalam baris radio bergaya DTractor Desktop. GPU yang stoknya habis dinonaktifkan dan ditolak saat mulai.
-- **Image** — 3 tag terbaru dari Docker Hub; tag terbaru dipilih otomatis saat startup, saat membuka halaman Image, dan saat Refresh (tanpa pin/rekomendasi); tanggal update/digest tag terpilih, peringatan tag lama, dan image ref.
+- **Image** tidak punya halaman/menu sendiri: 3 tag terbaru diambil dari Docker Hub, tag terbaru dipilih otomatis saat startup dan sebelum setiap mulai OCR, dan tag aktif ditampilkan di kartu status provider pada sidebar.
 - **Tentang & Kredit** — kredit upstream, disclaimer, privasi, auto-stop, dan lisensi.
 
 Settings disimpan saat pindah halaman, mulai OCR, dan saat aplikasi ditutup. Saat job berjalan dan window ditutup, `CloseCoordinator` menahan semua permintaan close berulang sampai `ShutdownAsync` (cancel + tunggu auto-stop) selesai.

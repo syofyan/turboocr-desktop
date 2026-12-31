@@ -254,6 +254,7 @@ public class MainViewModelTests : IDisposable
         Assert.Equal("sm89-4090", vm.SelectedComputeOption!.Key);
         Assert.Equal("v1.0.5", vm.ImageTags[0].Name);
         Assert.Equal("v1.0.5", vm.SelectedImageTag!.Name);
+        Assert.Equal("v1.0.5", vm.ActiveImageText);
         Assert.Contains("bawaan", vm.ImageTagStatus);
         Assert.Equal(OutputFormat.Markdown, vm.SelectedFormat);
         Assert.True(vm.IsFormatMarkdown);
@@ -322,23 +323,29 @@ public class MainViewModelTests : IDisposable
     }
 
     [Fact]
-    public void GoImageCommand_AutoRefreshesTagsAndSelectsLatest()
+    public async Task StartCommand_AutoRefreshesTagsAndUsesLatestImage()
     {
-        var (vm, _, _, _, _, tags, _) = CreateVm();
+        AddPdf();
+        var (vm, salad, _, _, _, tags, store) = CreateVm();
         tags.Handler = () => Task.FromResult(new ImageTagCatalog
         {
             Tags = new[]
             {
                 new ImageTagInfo { Name = "v1.0.6" },
                 new ImageTagInfo { Name = "v1.0.5" },
-                new ImageTagInfo { Name = "v1.0.4" },
             },
         });
+        FillValidSalad(vm, _input, _output);
+        vm.IsFormatJson = true;
 
-        vm.GoImageCommand.Execute(null);
+        await vm.StartOcrCommand.ExecuteAsync(null);
 
-        Assert.Equal(1, tags.Calls);
+        Assert.False(vm.HasError);
+        Assert.True(tags.Calls >= 1);
         Assert.Equal("v1.0.6", vm.SelectedImageTag!.Name);
+        Assert.Equal("v1.0.6", vm.ActiveImageText);
+        Assert.Equal("kapteng/dtractor-turboocr:v1.0.6", salad.Specs.Single().Image);
+        Assert.Equal("v1.0.6", store.Saved!.ImageTag);
     }
 
     [Fact]
@@ -739,10 +746,6 @@ public class MainViewModelTests : IDisposable
         Assert.True(vm.IsProviderPage);
         Assert.False(vm.IsExtractPage);
         Assert.Contains("Provider", vm.CurrentPageTitle);
-
-        vm.GoImageCommand.Execute(null);
-        Assert.True(vm.IsImagePage);
-        Assert.Contains("Image", vm.CurrentPageTitle);
 
         vm.GoAboutCommand.Execute(null);
         Assert.True(vm.IsAboutPage);

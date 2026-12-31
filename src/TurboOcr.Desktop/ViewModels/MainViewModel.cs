@@ -15,7 +15,6 @@ public enum AppPage
 {
     Extract,
     Provider,
-    Image,
     About,
 }
 
@@ -311,13 +310,11 @@ public sealed partial class MainViewModel : ObservableObject
 
     public bool IsExtractPage => CurrentPage == AppPage.Extract;
     public bool IsProviderPage => CurrentPage == AppPage.Provider;
-    public bool IsImagePage => CurrentPage == AppPage.Image;
     public bool IsAboutPage => CurrentPage == AppPage.About;
 
     public string CurrentPageTitle => CurrentPage switch
     {
         AppPage.Provider => "Provider GPU",
-        AppPage.Image => "Docker Image TurboOCR",
         AppPage.About => "Informasi",
         _ => "Proses OCR",
     };
@@ -325,7 +322,6 @@ public sealed partial class MainViewModel : ObservableObject
     public string CurrentPageSubtitle => CurrentPage switch
     {
         AppPage.Provider => "Pilih provider cloud, isi kredensial, dan tentukan GPU yang akan digunakan.",
-        AppPage.Image => "Pilih versi image TurboOCR yang akan dijalankan pada box.",
         AppPage.About => "Informasi aplikasi, kredit, privasi, auto-stop, dan lisensi.",
         _ => "Pilih folder, tentukan format hasil, lalu mulai pemrosesan OCR.",
     };
@@ -366,6 +362,8 @@ public sealed partial class MainViewModel : ObservableObject
                    ?? "$" + option.PricePerHour.ToString("0.00", CultureInfo.InvariantCulture) + "/jam";
         }
     }
+
+    public string ActiveImageText => SelectedImageTag?.Name ?? ImageCatalog.FallbackTag;
 
     public string PricingRefreshLabel => IsRefreshingPricing ? "Memuat…" : "Perbarui Harga dan Stok";
 
@@ -445,7 +443,6 @@ public sealed partial class MainViewModel : ObservableObject
     {
         OnPropertyChanged(nameof(IsExtractPage));
         OnPropertyChanged(nameof(IsProviderPage));
-        OnPropertyChanged(nameof(IsImagePage));
         OnPropertyChanged(nameof(IsAboutPage));
         OnPropertyChanged(nameof(CurrentPageTitle));
         OnPropertyChanged(nameof(CurrentPageSubtitle));
@@ -494,6 +491,7 @@ public sealed partial class MainViewModel : ObservableObject
         OnPropertyChanged(nameof(SelectedImageRef));
         OnPropertyChanged(nameof(SelectedImageTagDetails));
         OnPropertyChanged(nameof(HasSelectedImageTagDetails));
+        OnPropertyChanged(nameof(ActiveImageText));
     }
 
     partial void OnIsRunningChanged(bool value)
@@ -630,15 +628,6 @@ public sealed partial class MainViewModel : ObservableObject
     {
         SaveSettings();
         CurrentPage = AppPage.Provider;
-    }
-
-    [RelayCommand]
-    void GoImage()
-    {
-        SaveSettings();
-        CurrentPage = AppPage.Image;
-        if (!IsRunning && !IsRefreshingTags)
-            _ = RefreshTagsAsync();
     }
 
     [RelayCommand]
@@ -835,6 +824,11 @@ public sealed partial class MainViewModel : ObservableObject
             SetError("Folder hasil belum dipilih.");
             return;
         }
+
+        // Selalu ambil daftar tag terbaru dari Docker Hub sebelum mulai,
+        // agar perubahan image langsung terpakai tanpa perlu restart.
+        await RefreshTagsAsync().ConfigureAwait(true);
+
         if (SelectedImageTag is null)
         {
             SetError("Tag image TurboOCR belum dipilih.");
