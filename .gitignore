@@ -1,0 +1,38 @@
+# Build output
+bin/
+obj/
+out/
+publish/
+artifacts/
+
+# IDE
+.vs/
+.vscode/
+.idea/
+*.user
+*.suo
+*.userosscache
+*.sln.docstates
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Test / coverage
+TestResults/
+coverage/
+*.coverage
+*.trx
+
+# Local settings / secrets (never commit API keys)
+*.local.json
+.env
+.env.*
+appsettings.*.local.json
+
+# Superpowers scratch (plans, ledgers, briefs)
+.superpowers/
+
+# Logs
+*.log
+logs/

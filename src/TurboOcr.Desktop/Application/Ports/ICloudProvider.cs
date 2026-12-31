@@ -1,0 +1,29 @@
+using TurboOcr.Desktop.Domain;
+
+namespace TurboOcr.Desktop.Application.Ports;
+
+/// <summary>
+/// Port untuk provider GPU cloud (SaladCloud, RunPod, ...).
+/// Semua detail API provider terisolasi di adapter Infrastructure.
+/// </summary>
+public interface ICloudProvider
+{
+    string Key { get; }
+    string DisplayName { get; }
+    /// <summary>True bila provider menagih sejak create/start request (termasuk pull image), seperti RunPod.</summary>
+    bool BillsFromRequestStart { get; }
+    IReadOnlyList<ComputeOption> ComputeOptions { get; }
+
+    Task ValidateCredentialsAsync(ProviderCredential credential, CancellationToken ct = default);
+    Task<CloudWorkspace> CreateWorkspaceAsync(ProviderCredential credential, WorkspaceSpec spec, CancellationToken ct = default);
+    Task<CloudWorkspace?> GetWorkspaceAsync(ProviderCredential credential, string workspaceId, CancellationToken ct = default);
+    Task StartWorkspaceAsync(ProviderCredential credential, string workspaceId, CancellationToken ct = default);
+    Task StopWorkspaceAsync(ProviderCredential credential, string workspaceId, CancellationToken ct = default);
+    Task TerminateWorkspaceAsync(ProviderCredential credential, string workspaceId, CancellationToken ct = default);
+
+    /// <summary>Env yang di-inject ke box (mis. TURBOOCR_API_KEY).</summary>
+    Dictionary<string, string> BuildEnvironment(string boxApiKey);
+
+    /// <summary>Header auth yang dibutuhkan untuk mengakses proxy box (selain API key TurboOCR).</summary>
+    Dictionary<string, string> BuildProxyHeaders(ProviderCredential credential);
+}

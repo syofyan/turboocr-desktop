@@ -1,0 +1,71 @@
+using TurboOcr.Desktop.Domain;
+using Xunit;
+
+namespace TurboOcr.Desktop.Tests;
+
+public class DomainTests
+{
+    [Fact]
+    public void CountryCodeList_Parse_NormalizesDeduplicatesAndValidates()
+    {
+        var (codes, error) = CountryCodeList.Parse(" us, jp; US \n de ");
+
+        Assert.Null(error);
+        Assert.Equal(new[] { "US", "JP", "DE" }, codes);
+    }
+
+    [Fact]
+    public void CountryCodeList_Parse_RejectsInvalidCode()
+    {
+        var (codes, error) = CountryCodeList.Parse("US, USA");
+
+        Assert.Empty(codes);
+        Assert.NotNull(error);
+        Assert.Contains("USA", error);
+    }
+
+    [Fact]
+    public void AppSettings_Defaults_MatchProductDecisions()
+    {
+        var s = new AppSettings();
+
+        Assert.Equal("salad", s.ProviderKey);
+        Assert.Equal("v1.0.4", s.ImageTag);
+        Assert.Equal(120, s.Dpi);
+        Assert.Equal(12, s.Concurrency);
+        Assert.Equal("both", s.OutputFormat);
+        Assert.False(s.IncludeSubfolders);
+        Assert.Equal("default", s.SaladProject);
+    }
+
+    [Theory]
+    [InlineData("json", OutputFormat.Json)]
+    [InlineData("markdown", OutputFormat.Markdown)]
+    [InlineData("BOTH", OutputFormat.Both)]
+    [InlineData("unknown", OutputFormat.Both)]
+    [InlineData(null, OutputFormat.Both)]
+    public void OutputFormats_Parse_FallsBackToBoth(string? raw, OutputFormat expected)
+    {
+        Assert.Equal(expected, OutputFormats.Parse(raw));
+    }
+
+    [Fact]
+    public void AppSettings_DefaultOutputFormat_ParsesToBoth()
+    {
+        Assert.Equal(OutputFormat.Both, OutputFormats.Parse(new AppSettings().OutputFormat));
+    }
+
+    [Fact]
+    public void ImageCatalog_Default_RecommendsV104WithBuildRef()
+    {
+        Assert.Equal("kapteng/dtractor-turboocr:v1.0.4", ImageCatalog.BuildImageRef("v1.0.4"));
+        Assert.NotEmpty(ImageCatalog.FallbackTags);
+        Assert.Contains(ImageCatalog.FallbackTags, t => t.Name == "v1.0.4" && t.IsRecommended);
+    }
+
+    [Fact]
+    public void ImageCatalog_BuildImageRef_RejectsUnsafeTag()
+    {
+        Assert.Throws<ArgumentException>(() => ImageCatalog.BuildImageRef("v1.0.4; rm -rf /"));
+    }
+}

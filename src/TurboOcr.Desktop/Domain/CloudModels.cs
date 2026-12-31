@@ -1,0 +1,105 @@
+namespace TurboOcr.Desktop.Domain;
+
+public enum WorkspaceStatus
+{
+    Unknown,
+    Preparing,
+    Provisioning,
+    Starting,
+    Running,
+    Stopped,
+    Error,
+    Terminated,
+}
+
+/// <summary>Opsi compute GPU yang ditawarkan provider cloud (provider-agnostic di core).</summary>
+public sealed class ComputeOption
+{
+    public string Key { get; init; } = "";
+    public string Title { get; init; } = "";
+    public string Subtitle { get; init; } = "";
+    public int VramGb { get; init; }
+    public double PricePerHour { get; init; }
+    public int DefaultConcurrency { get; init; } = 12;
+}
+
+/// <summary>Kredensial + konteks provider (RunPod: apiKey; SaladCloud: apiKey + org + project + country codes).</summary>
+public sealed class ProviderCredential
+{
+    public string ApiKey { get; init; } = "";
+    public string Organization { get; init; } = "";
+    public string Project { get; init; } = "";
+    public IReadOnlyList<string> CountryCodes { get; init; } = Array.Empty<string>();
+    public string Priority { get; init; } = "";
+}
+
+public static class CountryCodeList
+{
+    public const string Default = "US, CA, GB, DE, NL, FR, JP, SG, KR, AU";
+
+    public static (IReadOnlyList<string> Codes, string? Error) Parse(string? raw)
+    {
+        if (string.IsNullOrWhiteSpace(raw)) return (Array.Empty<string>(), null);
+        var codes = new List<string>();
+        var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        foreach (var token in raw.Split(new[] { ',', ';', ' ', '\t', '\r', '\n' }, StringSplitOptions.RemoveEmptyEntries))
+        {
+            var code = token.Trim().ToUpperInvariant();
+            if (code.Length != 2 || !char.IsAsciiLetter(code[0]) || !char.IsAsciiLetter(code[1]))
+                return (Array.Empty<string>(), $"Kode negara tidak valid: '{token}' (pakai 2 huruf ISO, mis. US, JP)");
+            if (seen.Add(code)) codes.Add(code);
+        }
+        return (codes, null);
+    }
+}
+
+public sealed class WorkspaceSpec
+{
+    public string Name { get; init; } = "";
+    public string Image { get; init; } = "";
+    public string ComputeOptionKey { get; init; } = "";
+    public Dictionary<string, string> Environment { get; init; } = new();
+    public int DiskGb { get; init; } = 50;
+    public int ExposedPort { get; init; } = 8090;
+}
+
+public sealed class CloudWorkspace
+{
+    public string Id { get; init; } = "";
+    public string Name { get; init; } = "";
+    public string ProviderKey { get; init; } = "";
+    public WorkspaceStatus Status { get; init; } = WorkspaceStatus.Unknown;
+    public string ProxyBaseUrl { get; init; } = "";
+    public string Image { get; init; } = "";
+    public string ComputeOptionKey { get; init; } = "";
+    public string RestartPolicy { get; init; } = "";
+    public DateTimeOffset? CreatedAtUtc { get; init; }
+}
+
+public sealed class CloudProviderException : Exception
+{
+    public int StatusCode { get; }
+
+    public CloudProviderException(int statusCode, string message) : base(message)
+    {
+        StatusCode = statusCode;
+    }
+}
+
+public sealed class OcrBoxException : Exception
+{
+    public int StatusCode { get; }
+    public string Body { get; }
+
+    public OcrBoxException(int statusCode, string body)
+        : base(statusCode == 0
+            ? Truncate(body, 300)
+            : $"HTTP {statusCode}: {Truncate(body, 300)}")
+    {
+        StatusCode = statusCode;
+        Body = body;
+    }
+
+    static string Truncate(string s, int len) =>
+        string.IsNullOrEmpty(s) ? "" : (s.Length <= len ? s : s[..len]);
+}
