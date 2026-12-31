@@ -1,0 +1,314 @@
+using System.Net;
+using System.Text;
+using System.Text.Json;
+using TurboOcr.Desktop.Domain;
+using TurboOcr.Desktop.Infrastructure.Salad;
+using Xunit;
+
+namespace TurboOcr.Desktop.Tests;
+
+public class SaladCloudProviderTests
+{
+    const string Base = "https://api.salad.com/api/public";
+    const string Org = "my-org";
+    const string Project = "default";
+
+    static ProviderCredential Cred() => new()
+    {
+        ApiKey = "salad-secret",
+        Organization = Org,
+        Project = Project,
+        CountryCodes = new[] { "US", "JP" },
+        Priority = "low",
+    };
+
+    static WorkspaceSpec Spec() => new()
+    {
+        Name = "turboocr-test",
+        Image = "kapteng/dtractor-turboocr:v1.0.4",
+        ComputeOptionKey = "sm120-5090",
+        Environment = new Dictionary<string, string> { ["TURBOOCR_API_KEY"] = "box-key-123" },
+        DiskGb = 50,
+        ExposedPort = 8090,
+    };
+
+    static string CatalogJson => """
+    {"items":[
+      {"id":"gpu-5090","name":"RTX 5090 (32 GB)","prices":[{"priority":"low","price":"0.37"}]},
+      {"id":"gpu-4090","name":"RTX 4090 (24 GB)","prices":[{"priority":"low","price":"0.25"}]}
+    ]}
+    """;
+
+    static string ContainerJson(string name, string status = "running", string dns = "abc.salad.cloud", string image = "kapteng/dtractor-turboocr:v1.0.4") => $$$"""
+    {
+      "name":"{{{name}}}",
+      "display_name":"{{{name}}}",
+      "current_state":{"status":"{{{status}}}"},
+      "restart_policy":"never",
+      "networking":{"dns":"{{{dns}}}"},
+      "container":{"image":"{{{image}}}","environment_variables":{"TURBOOCR_API_KEY":"box-key-123"}}
+    }
+    """;
+
+    [Fact]
+    public async Task CreateWorkspace_PostsContainerGroupWithProbesEnvAndStartsIt()
+    {
+        string? createBody = null;
+        var started = false;
+        var http = new FakeHttp((req, _) =>
+        {
+            var path = req.RequestUri!.PathAndQuery;
+            if (req.Method == HttpMethod.Get && path.EndsWith("/gpu-classes"))
+                return FakeHttp.Json(CatalogJson);
+            if (req.Method == HttpMethod.Post && path.EndsWith("/containers"))
+            {
+                createBody = req.Content!.ReadAsStringAsync().GetAwaiter().GetResult();
+                return FakeHttp.Json(ContainerJson("turboocr-test", "pending", "abc.salad.cloud"), HttpStatusCode.Created);
+            }
+            if (req.Method == HttpMethod.Get && path.EndsWith("/containers/turboocr-test"))
+                return FakeHttp.Json(ContainerJson("turboocr-test", "stopped"));
+            if (req.Method == HttpMethod.Post && path.EndsWith("/containers/turboocr-test/start"))
+            {
+                started = true;
+                return FakeHttp.Text("{}", HttpStatusCode.OK, "application/json");
+            }
+            return FakeHttp.Text("unexpected " + req.Method + " " + path, HttpStatusCode.NotFound);
+        });
+        var provider = new SaladCloudProvider(new HttpClient(http), Base, (_, _) => Task.CompletedTask);
+
+        var ws = await provider.CreateWorkspaceAsync(Cred(), Spec());
+
+        Assert.True(started);
+        Assert.Equal("turboocr-test", ws.Id);
+        Assert.Equal("salad", ws.ProviderKey);
+        Assert.Equal(WorkspaceStatus.Running, ws.Status);
+        Assert.Equal("https://abc.salad.cloud", ws.ProxyBaseUrl);
+        Assert.Equal("kapteng/dtractor-turboocr:v1.0.4", ws.Image);
+        Assert.Equal("sm120-5090", ws.ComputeOptionKey);
+
+        using var doc = JsonDocument.Parse(createBody!);
+        var root = doc.RootElement;
+        Assert.Equal("turboocr-test", root.GetProperty("name").GetString());
+        Assert.False(root.GetProperty("autostart_policy").GetBoolean());
+        Assert.Equal(1, root.GetProperty("replicas").GetInt32());
+        Assert.Equal("never", root.GetProperty("restart_policy").GetString());
+        var container = root.GetProperty("container");
+        Assert.Equal("kapteng/dtractor-turboocr:v1.0.4", container.GetProperty("image").GetString());
+        Assert.Equal("box-key-123", container.GetProperty("environment_variables").GetProperty("TURBOOCR_API_KEY").GetString());
+        Assert.Equal("gpu-5090", container.GetProperty("resources").GetProperty("gpu_classes")[0].GetString());
+
+        var networking = root.GetProperty("networking");
+        Assert.Equal(8090, networking.GetProperty("port").GetInt32());
+        Assert.False(networking.GetProperty("auth").GetBoolean());
+
+        var startup = root.GetProperty("startup_probe");
+        Assert.Equal("/health/ready", startup.GetProperty("http").GetProperty("path").GetString());
+        Assert.Equal(8090, startup.GetProperty("http").GetProperty("port").GetInt32());
+        Assert.Equal(30, startup.GetProperty("initial_delay_seconds").GetInt32());
+        Assert.Equal(30, startup.GetProperty("period_seconds").GetInt32());
+        Assert.Equal(20, startup.GetProperty("failure_threshold").GetInt32());
+        Assert.Equal(10, startup.GetProperty("timeout_seconds").GetInt32());
+
+        var readiness = root.GetProperty("readiness_probe");
+        Assert.Equal("/health/live", readiness.GetProperty("http").GetProperty("path").GetString());
+        Assert.Equal(5, readiness.GetProperty("initial_delay_seconds").GetInt32());
+        Assert.Equal(5, readiness.GetProperty("period_seconds").GetInt32());
+        Assert.Equal(3, readiness.GetProperty("failure_threshold").GetInt32());
+        Assert.Equal(5, readiness.GetProperty("timeout_seconds").GetInt32());
+
+        Assert.Equal(new[] { "us", "jp" }, root.GetProperty("country_codes").EnumerateArray().Select(e => e.GetString()).ToArray());
+
+        var createReq = http.Requests.Single(r => r.Method == HttpMethod.Post && r.RequestUri!.AbsolutePath.EndsWith("/containers"));
+        Assert.Equal("salad-secret", createReq.Headers.GetValues("Salad-Api-Key").Single());
+        Assert.Contains($"/organizations/{Org}/projects/{Project}/containers", createReq.RequestUri!.AbsolutePath);
+    }
+
+    [Fact]
+    public async Task CreateWorkspace_RetriesNameConflictWithNewName()
+    {
+        var postNames = new List<string>();
+        var http = new FakeHttp((req, _) =>
+        {
+            var path = req.RequestUri!.PathAndQuery;
+            if (req.Method == HttpMethod.Get && path.EndsWith("/gpu-classes"))
+                return FakeHttp.Json(CatalogJson);
+            if (req.Method == HttpMethod.Post && path.EndsWith("/containers"))
+            {
+                var body = req.Content!.ReadAsStringAsync().GetAwaiter().GetResult();
+                var name = JsonDocument.Parse(body).RootElement.GetProperty("name").GetString()!;
+                postNames.Add(name);
+                if (postNames.Count == 1)
+                    return FakeHttp.Json("{\"type\":\"name_conflict\",\"title\":\"name_conflict\"}", HttpStatusCode.BadRequest);
+                return FakeHttp.Json(ContainerJson(name, "pending"), HttpStatusCode.Created);
+            }
+            if (req.Method == HttpMethod.Get && path.Contains("/containers/"))
+                return FakeHttp.Json(ContainerJson("ignored", "stopped"));
+            if (req.Method == HttpMethod.Post && path.EndsWith("/start"))
+                return FakeHttp.Text("{}", HttpStatusCode.OK, "application/json");
+            return FakeHttp.Text("unexpected", HttpStatusCode.NotFound);
+        });
+        var provider = new SaladCloudProvider(new HttpClient(http), Base, (_, _) => Task.CompletedTask);
+
+        var ws = await provider.CreateWorkspaceAsync(Cred(), Spec());
+
+        Assert.Equal(2, postNames.Count);
+        Assert.NotEqual(postNames[0], postNames[1]);
+        Assert.StartsWith("turboocr-test-", postNames[1]);
+        Assert.Equal(postNames[1], ws.Id);
+    }
+
+    [Fact]
+    public async Task CreateWorkspace_StartFailure_TerminatesCreatedContainerGroup()
+    {
+        string? deleted = null;
+        var http = new FakeHttp((req, _) =>
+        {
+            var path = req.RequestUri!.PathAndQuery;
+            if (req.Method == HttpMethod.Get && path.EndsWith("/gpu-classes"))
+                return FakeHttp.Json(CatalogJson);
+            if (req.Method == HttpMethod.Post && path.EndsWith("/containers"))
+                return FakeHttp.Json(ContainerJson("turboocr-test", "pending"), HttpStatusCode.Created);
+            if (req.Method == HttpMethod.Get && path.EndsWith("/containers/turboocr-test"))
+                return FakeHttp.Json(ContainerJson("turboocr-test", "stopped"));
+            if (req.Method == HttpMethod.Post && path.EndsWith("/start"))
+                return FakeHttp.Text("start failed", HttpStatusCode.InternalServerError);
+            if (req.Method == HttpMethod.Delete)
+            {
+                deleted = req.RequestUri!.AbsolutePath;
+                return new HttpResponseMessage(HttpStatusCode.NoContent);
+            }
+            return FakeHttp.Text("unexpected", HttpStatusCode.NotFound);
+        });
+        var provider = new SaladCloudProvider(new HttpClient(http), Base, (_, _) => Task.CompletedTask);
+
+        var ex = await Assert.ThrowsAsync<CloudProviderException>(() => provider.CreateWorkspaceAsync(Cred(), Spec()));
+
+        Assert.Equal(500, ex.StatusCode);
+        Assert.NotNull(deleted);
+        Assert.EndsWith("/containers/turboocr-test", deleted);
+    }
+
+    [Fact]
+    public async Task WaitSettled_PollsPendingUntilRunningOrStopped()
+    {
+        var getCalls = 0;
+        var delays = 0;
+        var http = new FakeHttp((req, _) =>
+        {
+            var path = req.RequestUri!.PathAndQuery;
+            if (req.Method == HttpMethod.Get && path.EndsWith("/gpu-classes"))
+                return FakeHttp.Json(CatalogJson);
+            if (req.Method == HttpMethod.Post && path.EndsWith("/containers"))
+                return FakeHttp.Json(ContainerJson("turboocr-test", "pending"), HttpStatusCode.Created);
+            if (req.Method == HttpMethod.Get && path.EndsWith("/containers/turboocr-test"))
+            {
+                getCalls++;
+                return FakeHttp.Json(ContainerJson("turboocr-test", getCalls < 3 ? "pending" : "stopped"));
+            }
+            if (req.Method == HttpMethod.Post && path.EndsWith("/start"))
+                return FakeHttp.Text("{}", HttpStatusCode.OK, "application/json");
+            return FakeHttp.Text("unexpected", HttpStatusCode.NotFound);
+        });
+        var provider = new SaladCloudProvider(new HttpClient(http), Base, (_, _) => { delays++; return Task.CompletedTask; });
+
+        var ws = await provider.CreateWorkspaceAsync(Cred(), Spec());
+
+        Assert.Equal(3, getCalls);
+        Assert.Equal(2, delays);
+        Assert.Equal(WorkspaceStatus.Running, ws.Status);
+    }
+
+    [Fact]
+    public async Task ValidateCredentials_UsesContainersEndpointAndRequiresOrgAndKey()
+    {
+        var http = new FakeHttp((_, _) => FakeHttp.Json("{\"items\":[]}"));
+        var provider = new SaladCloudProvider(new HttpClient(http), Base, (_, _) => Task.CompletedTask);
+
+        await provider.ValidateCredentialsAsync(Cred());
+
+        Assert.Equal($"{Base}/organizations/{Org}/projects/{Project}/containers?pageSize=1", http.Requests[0].RequestUri!.ToString());
+        Assert.Equal("salad-secret", http.Requests[0].Headers.GetValues("Salad-Api-Key").Single());
+        await Assert.ThrowsAsync<CloudProviderException>(() => provider.ValidateCredentialsAsync(new ProviderCredential { ApiKey = "" }));
+        await Assert.ThrowsAsync<CloudProviderException>(() => provider.ValidateCredentialsAsync(new ProviderCredential { ApiKey = "k", Organization = "o", Project = "" }));
+    }
+
+    [Fact]
+    public async Task ValidateCredentials_HttpError_ThrowsCloudProviderExceptionWithStatus()
+    {
+        var http = new FakeHttp((_, _) => FakeHttp.Json("{\"title\":\"Unauthorized\",\"detail\":\"bad key\"}", HttpStatusCode.Unauthorized));
+        var provider = new SaladCloudProvider(new HttpClient(http), Base, (_, _) => Task.CompletedTask);
+
+        var ex = await Assert.ThrowsAsync<CloudProviderException>(() => provider.ValidateCredentialsAsync(Cred()));
+
+        Assert.Equal(401, ex.StatusCode);
+        Assert.Contains("401", ex.Message);
+        Assert.Contains("bad key", ex.Message);
+        Assert.DoesNotContain("salad-secret", ex.Message);
+    }
+
+    [Fact]
+    public async Task Lifecycle_StartStopTerminate_CallExpectedEndpointsAndTolerate404OnTerminate()
+    {
+        var calls = new List<string>();
+        var http = new FakeHttp((req, _) =>
+        {
+            calls.Add($"{req.Method} {req.RequestUri}");
+            if (req.Method == HttpMethod.Delete) return new HttpResponseMessage(HttpStatusCode.NotFound);
+            return FakeHttp.Text("{}", HttpStatusCode.OK, "application/json");
+        });
+        var provider = new SaladCloudProvider(new HttpClient(http), Base, (_, _) => Task.CompletedTask);
+
+        await provider.StartWorkspaceAsync(Cred(), "cg-1");
+        await provider.StopWorkspaceAsync(Cred(), "cg-1");
+        await provider.TerminateWorkspaceAsync(Cred(), "cg-1");
+
+        Assert.Equal(new[]
+        {
+            $"POST {Base}/organizations/{Org}/projects/{Project}/containers/cg-1/start",
+            $"POST {Base}/organizations/{Org}/projects/{Project}/containers/cg-1/stop",
+            $"DELETE {Base}/organizations/{Org}/projects/{Project}/containers/cg-1",
+        }, calls);
+    }
+
+    [Fact]
+    public async Task GetWorkspace_404ReturnsNull_ParsesDnsAndStatus()
+    {
+        var http = new FakeHttp((req, _) =>
+            req.RequestUri!.AbsolutePath.EndsWith("/containers/missing")
+                ? new HttpResponseMessage(HttpStatusCode.NotFound)
+                : FakeHttp.Json(ContainerJson("cg-1", "deploying", "dns.example")));
+        var provider = new SaladCloudProvider(new HttpClient(http), Base, (_, _) => Task.CompletedTask);
+
+        Assert.Null(await provider.GetWorkspaceAsync(Cred(), "missing"));
+        var ws = await provider.GetWorkspaceAsync(Cred(), "cg-1");
+        Assert.NotNull(ws);
+        Assert.Equal(WorkspaceStatus.Starting, ws!.Status);
+        Assert.Equal("https://dns.example", ws.ProxyBaseUrl);
+    }
+
+    [Fact]
+    public void BuildEnvironmentAndProxyHeaders_ContainOnlyBoxApiKey()
+    {
+        var provider = new SaladCloudProvider(new HttpClient(new FakeHttp((_, _) => new HttpResponseMessage(HttpStatusCode.OK))), Base);
+        var env = provider.BuildEnvironment("box-key");
+        Assert.Equal("box-key", env["TURBOOCR_API_KEY"]);
+        Assert.Single(env);
+        Assert.Empty(provider.BuildProxyHeaders(Cred()));
+        Assert.Contains(provider.ComputeOptions, o => o.Key == "sm120-5090");
+        Assert.False(provider.BillsFromRequestStart);
+    }
+
+    [Fact]
+    public async Task CreateWorkspace_UnknownGpuClass_Throws()
+    {
+        var http = new FakeHttp((_, _) => FakeHttp.Json(CatalogJson));
+        var provider = new SaladCloudProvider(new HttpClient(http), Base, (_, _) => Task.CompletedTask);
+        var spec = new WorkspaceSpec
+        {
+            Name = "x", Image = "img", ComputeOptionKey = "unknown-gpu",
+            Environment = new(), ExposedPort = 8090,
+        };
+
+        await Assert.ThrowsAsync<CloudProviderException>(() => provider.CreateWorkspaceAsync(Cred(), spec));
+    }
+}
