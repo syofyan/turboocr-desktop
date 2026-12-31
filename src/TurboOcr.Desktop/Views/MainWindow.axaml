@@ -355,11 +355,11 @@
                 </Grid>
 
                 <Grid ColumnDefinitions="*,*" ColumnSpacing="12" Margin="0,14,0,0">
-                  <Button Classes="presetCard" Classes.selected="{Binding IsHematPresetSelected}"
-                          Command="{Binding SelectHematCommand}" IsEnabled="{Binding IsNotRunning}">
+                  <Button Classes="presetCard" Classes.selected="{Binding IsStandarPresetSelected}"
+                          Command="{Binding SelectStandarCommand}" IsEnabled="{Binding IsNotRunning}">
                     <StackPanel Spacing="4">
-                      <TextBlock Text="Hemat" FontSize="15" FontWeight="Bold" Foreground="{StaticResource Slate900}" />
-                      <TextBlock Text="{Binding HematPresetSubtitle}" FontSize="12" FontWeight="SemiBold" Foreground="{StaticResource Slate700}" TextWrapping="Wrap" />
+                      <TextBlock Text="Standar" FontSize="15" FontWeight="Bold" Foreground="{StaticResource Slate900}" />
+                      <TextBlock Text="{Binding StandarPresetSubtitle}" FontSize="12" FontWeight="SemiBold" Foreground="{StaticResource Slate700}" TextWrapping="Wrap" />
                       <TextBlock Text="Tarif per jam lebih rendah · cocok untuk sedikit dokumen" Classes="caption" TextWrapping="Wrap" />
                     </StackPanel>
                   </Button>

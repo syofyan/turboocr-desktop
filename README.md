@@ -24,7 +24,7 @@ Aplikasi desktop open source (MIT) untuk **OCR batch dokumen PDF bertabel** seka
   - **SaladCloud** (Container Group): start/stop lewat API, container group dihapus setelah batch.
   - **RunPod** (Pod): pod dibuat dan di-terminate setelah batch; proxy URL mengikuti port OCR **8090** (`https://<pod-id>-8090.proxy.runpod.net`).
   - Tombol **Tes koneksi** untuk memvalidasi API key sebelum mulai.
-- **Pilihan GPU per arsitektur** (kartu pilihan bergaya DTractor: radio bulat, harga di kanan, badge `LIVE`/`ESTIMASI` + ketersediaan stok; tombol **Perbarui Harga & Stok** mengambil harga & stok live dari provider; preset **Hemat** = RTX 4090 dan **Cepat** = RTX 5090):
+- **Pilihan GPU per arsitektur** (kartu pilihan bergaya DTractor: radio bulat, harga di kanan, badge `LIVE`/`ESTIMASI` + ketersediaan stok; tombol **Perbarui Harga & Stok** mengambil harga & stok live dari provider; preset **Standar** = RTX 4090 dan **Cepat** = RTX 5090):
   - **SaladCloud** — `sm_120` (Blackwell): RTX 5060 Ti 16GB, RTX 5070 Ti 16GB, RTX 5080 16GB, RTX 5090 32GB. `sm_89` (Ada): RTX 4060 Ti 16GB, RTX 4070 Ti Super 16GB, RTX 4080 16GB, RTX 4090 24GB.
   - **RunPod** — `sm_120` (Blackwell): RTX PRO 4000 Blackwell 24GB, RTX PRO 4500 Blackwell 32GB, GeForce RTX 5090 32GB. `sm_89` (Ada): RTX 5000 Ada 32GB, GeForce RTX 4090 24GB, RTX 6000 Ada 48GB.
 - **Image TurboOCR**: repository `kapteng/dtractor-turboocr`; tag diambil dari Docker Hub API publik, difilter semver `vX.Y.Z`, diurutkan terbaru, dengan fallback bawaan (`v1.0.4`, ditandai *direkomendasikan*) saat offline/rate-limit. Tag bermasalah (mis. `v1.0.0`) diberi peringatan.

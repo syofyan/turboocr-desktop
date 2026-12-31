@@ -663,18 +663,18 @@ public class MainViewModelTests : IDisposable
     }
 
     [Fact]
-    public void Presets_SelectHematAndCepatOptions()
+    public void Presets_SelectStandarAndCepatOptions()
     {
         var (vm, _, _, _, _, _, _) = CreateVm();
 
-        Assert.Contains("$0.25/jam", vm.HematPresetSubtitle);
+        Assert.Contains("$0.25/jam", vm.StandarPresetSubtitle);
         Assert.Contains("$0.37/jam", vm.CepatPresetSubtitle);
-        Assert.False(vm.IsHematPresetSelected);
+        Assert.False(vm.IsStandarPresetSelected);
         Assert.True(vm.IsCepatPresetSelected);
 
-        vm.SelectHematCommand.Execute(null);
+        vm.SelectStandarCommand.Execute(null);
         Assert.Equal("sm89-4090", vm.SelectedComputeOption!.Key);
-        Assert.True(vm.IsHematPresetSelected);
+        Assert.True(vm.IsStandarPresetSelected);
         Assert.False(vm.IsCepatPresetSelected);
 
         vm.SelectCepatCommand.Execute(null);

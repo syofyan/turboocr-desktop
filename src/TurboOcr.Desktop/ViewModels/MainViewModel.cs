@@ -307,10 +307,10 @@ public sealed partial class MainViewModel : ObservableObject
     public IBrush PricingStatusBrush =>
         PricingStatusIsError ? UiPalette.Danger : _hasLiveQuotes ? UiPalette.Success : UiPalette.Slate500;
 
-    public bool IsHematPresetSelected => string.Equals(SelectedComputeOption?.Key, "sm89-4090", StringComparison.OrdinalIgnoreCase);
+    public bool IsStandarPresetSelected => string.Equals(SelectedComputeOption?.Key, "sm89-4090", StringComparison.OrdinalIgnoreCase);
     public bool IsCepatPresetSelected => string.Equals(SelectedComputeOption?.Key, "sm120-5090", StringComparison.OrdinalIgnoreCase);
 
-    public string HematPresetSubtitle
+    public string StandarPresetSubtitle
     {
         get
         {
@@ -419,7 +419,7 @@ public sealed partial class MainViewModel : ObservableObject
         if (!_suppressComputePreferred && value != null) _preferredComputeKey = value.Key;
         SyncGpuSelection(value?.Key);
         UpdateComputePriceText();
-        OnPropertyChanged(nameof(IsHematPresetSelected));
+        OnPropertyChanged(nameof(IsStandarPresetSelected));
         OnPropertyChanged(nameof(IsCepatPresetSelected));
     }
 
@@ -453,7 +453,7 @@ public sealed partial class MainViewModel : ObservableObject
     partial void OnPricingStatusIsErrorChanged(bool value) => OnPropertyChanged(nameof(PricingStatusBrush));
 
     [RelayCommand]
-    void SelectHemat() => SelectComputeKey("sm89-4090");
+    void SelectStandar() => SelectComputeKey("sm89-4090");
 
     [RelayCommand]
     void SelectCepat() => SelectComputeKey("sm120-5090");
@@ -502,7 +502,7 @@ public sealed partial class MainViewModel : ObservableObject
                 ? $"Harga & stok live diperbarui dari {provider.DisplayName} ({updated} GPU) pukul {DateTime.Now:HH:mm}."
                 : $"Tidak ada data harga live dari {provider.DisplayName}; memakai estimasi statis.";
             OnPropertyChanged(nameof(PricingStatusBrush));
-            OnPropertyChanged(nameof(HematPresetSubtitle));
+            OnPropertyChanged(nameof(StandarPresetSubtitle));
             OnPropertyChanged(nameof(CepatPresetSubtitle));
         }
         catch (Exception ex)
@@ -643,9 +643,9 @@ public sealed partial class MainViewModel : ObservableObject
         finally { _suppressComputePreferred = false; }
         SyncGpuSelection(selected?.Key);
         UpdateComputePriceText();
-        OnPropertyChanged(nameof(IsHematPresetSelected));
+        OnPropertyChanged(nameof(IsStandarPresetSelected));
         OnPropertyChanged(nameof(IsCepatPresetSelected));
-        OnPropertyChanged(nameof(HematPresetSubtitle));
+        OnPropertyChanged(nameof(StandarPresetSubtitle));
         OnPropertyChanged(nameof(CepatPresetSubtitle));
     }
 

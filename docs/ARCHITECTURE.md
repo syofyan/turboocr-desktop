@@ -26,7 +26,7 @@ src/TurboOcr.Desktop/
 `MainWindow.axaml` memakai sidebar kiri dengan empat halaman (`MainViewModel.CurrentPage`):
 
 - **Ekstraksi** — alur utama minimal: folder input/output (output otomatis `<input>/ocr-output` bila belum diisi), tiga kartu format (JSON/Markdown/Keduanya), expander `Opsi lanjutan` untuk DPI/concurrency, tombol mulai/batal, progress, ringkasan, dan warning.
-- **Provider & GPU** — kartu provider SaladCloud/RunPod, kredensial (opsi SaladCloud dilipat), tombol **Tes koneksi** (`ValidateCredentialsAsync`), preset **Hemat** (RTX 4090) / **Cepat** (RTX 5090), tombol **Perbarui Harga & Stok** (`GetLivePricingAsync` → badge `LIVE`/`ESTIMASI` + stok), dan daftar GPU berkelompok per arsitektur (`Blackwell · sm_120` / `Ada · sm_89`) dalam baris radio bergaya DTractor Desktop. GPU yang stoknya habis dinonaktifkan dan ditolak saat mulai.
+- **Provider & GPU** — kartu provider SaladCloud/RunPod, kredensial (opsi SaladCloud dilipat), tombol **Tes koneksi** (`ValidateCredentialsAsync`), preset **Standar** (RTX 4090) / **Cepat** (RTX 5090), tombol **Perbarui Harga & Stok** (`GetLivePricingAsync` → badge `LIVE`/`ESTIMASI` + stok), dan daftar GPU berkelompok per arsitektur (`Blackwell · sm_120` / `Ada · sm_89`) dalam baris radio bergaya DTractor Desktop. GPU yang stoknya habis dinonaktifkan dan ditolak saat mulai.
 - **Image** — pilihan tag Docker Hub + Refresh, status fallback, tanggal update/digest tag terpilih, peringatan tag lama, dan image ref.
 - **Tentang & Kredit** — kredit upstream, disclaimer, privasi, auto-stop, dan lisensi.
 
