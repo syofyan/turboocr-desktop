@@ -411,6 +411,41 @@ public class SaladCloudProviderTests
     }
 
     [Fact]
+    public async Task GetContainerStartedAtUtcAsync_UsesRunningInstanceUpdateTime()
+    {
+        var http = new FakeHttp((_, _) => FakeHttp.Json("""
+        {"instances":[{"id":"i1","state":"running","started":false,"ready":false,"update_time":"2026-12-22T18:31:31.4607985+00:00"}]}
+        """));
+        var provider = new SaladCloudProvider(new HttpClient(http), Base, (_, _) => Task.CompletedTask);
+
+        var started = await provider.GetContainerStartedAtUtcAsync(Cred(), "g1");
+
+        Assert.Equal(new DateTimeOffset(2026, 12, 22, 18, 31, 31, 460, TimeSpan.Zero).AddTicks(7985), started);
+        var req = Assert.Single(http.Requests);
+        Assert.Equal(HttpMethod.Get, req.Method);
+        Assert.EndsWith("/containers/g1/instances", req.RequestUri!.AbsolutePath);
+        Assert.Equal("salad-secret", req.Headers.GetValues("Salad-Api-Key").Single());
+    }
+
+    [Fact]
+    public async Task GetContainerStartedAtUtcAsync_ReturnsNullWhileStillDownloadingOrCreatingOrNotFound()
+    {
+        var downloading = new FakeHttp((_, _) => FakeHttp.Json("""
+        {"instances":[{"id":"i1","state":"downloading","update_time":"2026-12-22T18:31:19.7766231+00:00"}]}
+        """));
+        Assert.Null(await new SaladCloudProvider(new HttpClient(downloading), Base, (_, _) => Task.CompletedTask)
+            .GetContainerStartedAtUtcAsync(Cred(), "g1"));
+
+        var empty = new FakeHttp((_, _) => FakeHttp.Json("""{"instances":[]}"""));
+        Assert.Null(await new SaladCloudProvider(new HttpClient(empty), Base, (_, _) => Task.CompletedTask)
+            .GetContainerStartedAtUtcAsync(Cred(), "g1"));
+
+        var missing = new FakeHttp((_, _) => FakeHttp.Text("{}", HttpStatusCode.NotFound));
+        Assert.Null(await new SaladCloudProvider(new HttpClient(missing), Base, (_, _) => Task.CompletedTask)
+            .GetContainerStartedAtUtcAsync(Cred(), "g1"));
+    }
+
+    [Fact]
     public async Task CreateWorkspace_UnknownGpuClass_Throws()
     {
         var http = new FakeHttp((_, _) => FakeHttp.Json(CatalogJson));

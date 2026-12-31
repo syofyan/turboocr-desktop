@@ -175,7 +175,9 @@ public sealed class OcrJobService
             };
             var createRequestedAt = DateTimeOffset.UtcNow;
             var workspace = await request.Provider.CreateWorkspaceAsync(request.Credential, spec, ct).ConfigureAwait(false);
-            billingStart = createRequestedAt;
+            // RunPod menagih sejak pod dibuat/di-request; SaladCloud baru menagih sejak
+            // container mulai (state Starting), yang diambil setelah box merespons.
+            billingStart = workspace.CreatedAtUtc ?? (request.Provider.BillsFromRequestStart ? createRequestedAt : null);
             boxCreated = true;
             workspaceId = workspace.Id;
             if (string.IsNullOrWhiteSpace(workspaceId))
@@ -184,7 +186,9 @@ public sealed class OcrJobService
             var proxyUrl = await EnsureProxyUrlAsync(request, workspace, ct).ConfigureAwait(false);
             Report("Menunggu box siap…");
             var client = _clientFactory.Create(proxyUrl, boxKey, request.Provider.BuildProxyHeaders(request.Credential));
-            await WaitReadyAsync(client, request, ct).ConfigureAwait(false);
+            var waitTimeline = await WaitReadyAsync(client, request, workspaceId, ct).ConfigureAwait(false);
+            if (!billingStart.HasValue && !request.Provider.BillsFromRequestStart)
+                billingStart = waitTimeline.ContainerStartedAtUtc ?? waitTimeline.UrlReachableAtUtc;
             ct.ThrowIfCancellationRequested();
 
             Report("Memproses OCR…");
@@ -404,13 +408,49 @@ public sealed class OcrJobService
         return url;
     }
 
-    async Task WaitReadyAsync(ITurboOcrClient client, OcrJobRequest request, CancellationToken ct)
+    async Task<(DateTimeOffset UrlReachableAtUtc, DateTimeOffset? ContainerStartedAtUtc)> WaitReadyAsync(
+        ITurboOcrClient client, OcrJobRequest request, string workspaceId, CancellationToken ct)
     {
         var deadline = DateTimeOffset.UtcNow + request.ReadyTimeout;
+        var urlReachableAt = default(DateTimeOffset);
+        DateTimeOffset? containerStartedAt = null;
+        var containerStartChecked = false;
+
+        async Task<DateTimeOffset?> TryGetContainerStartedAsync()
+        {
+            try
+            {
+                return await request.Provider.GetContainerStartedAtUtcAsync(request.Credential, workspaceId, ct).ConfigureAwait(false);
+            }
+            catch (OperationCanceledException) when (ct.IsCancellationRequested)
+            {
+                throw;
+            }
+            catch
+            {
+                return null; // best-effort; fallback ke waktu URL merespons
+            }
+        }
+
         while (true)
         {
             ct.ThrowIfCancellationRequested();
-            if (await client.CheckReadyAsync(ct).ConfigureAwait(false)) return;
+            if (urlReachableAt == default && await client.CheckLiveAsync(ct).ConfigureAwait(false))
+            {
+                urlReachableAt = DateTimeOffset.UtcNow;
+                if (!request.Provider.BillsFromRequestStart && !containerStartChecked)
+                {
+                    containerStartChecked = true;
+                    containerStartedAt = await TryGetContainerStartedAsync().ConfigureAwait(false);
+                }
+            }
+            if (await client.CheckReadyAsync(ct).ConfigureAwait(false))
+            {
+                if (urlReachableAt == default) urlReachableAt = DateTimeOffset.UtcNow;
+                if (!request.Provider.BillsFromRequestStart && containerStartedAt == null)
+                    containerStartedAt = await TryGetContainerStartedAsync().ConfigureAwait(false);
+                return (urlReachableAt, containerStartedAt);
+            }
             if (DateTimeOffset.UtcNow >= deadline)
                 throw new OcrJobException($"Box tidak siap (/health/ready) dalam {request.ReadyTimeout.TotalMinutes:0.#} menit.");
             await _delay(request.PollInterval, ct).ConfigureAwait(false);

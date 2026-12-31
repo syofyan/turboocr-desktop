@@ -71,6 +71,8 @@ Biaya praktis mulai saat container berjalan (termasuk starting image). Image Tur
 
 ## Estimasi biaya
 
+Ringkasan menampilkan **Durasi proses** (total sejak mulai sampai box dihapus) dan **Durasi tertagih** (dasar perhitungan biaya). Aturan awal billing mengikuti provider: **SaladCloud** baru ditagih sejak container mulai (state Starting/Running, diambil dari `update_time` instance API `/containers/{id}/instances`; fallback ke waktu endpoint merespons), sedangkan **RunPod** ditagih sejak pod dibuat/di-request (`createdAt` pod, fallback waktu request create). Estimasi biaya = tarif per jam × durasi tertagih.
+
 Harga GPU di aplikasi awalnya berupa tarif statis untuk **estimasi**; harga & stok live otomatis di-refresh saat aplikasi start dan saat memilih/mengganti provider bila kredensial lengkap, serta bisa diperbarui manual lewat **Perbarui Harga & Stok** di halaman Provider & GPU (SaladCloud: `/gpu-classes` + `/availability/sce-gpu-availability`; RunPod: `/v2/catalog/gpus`). Jika GPU yang dipilih ternyata stok habis, aplikasi otomatis beralih ke GPU tersedia (prioritas preset Standar, lalu Cepat) dan menampilkan pemberitahuan. Bila refresh gagal, aplikasi tetap memakai estimasi statis dan menampilkan pesan. Tidak ada badge rekomendasi GPU. Tagihan sebenarnya tetap mengikuti dashboard masing-masing provider. Harga default di kode:
 
 | Provider | Arsitektur | GPU | VRAM | Harga estimasi |

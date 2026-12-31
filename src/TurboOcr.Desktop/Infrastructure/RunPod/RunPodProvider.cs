@@ -264,6 +264,11 @@ public sealed class RunPodProvider : ICloudProvider
             throw await ErrorAsync(resp, ct).ConfigureAwait(false);
     }
 
+    // RunPod menagih sejak pod dibuat/di-request (BillsFromRequestStart=true),
+    // jadi waktu mulai container tidak dipakai untuk perhitungan biaya.
+    public Task<DateTimeOffset?> GetContainerStartedAtUtcAsync(ProviderCredential credential, string workspaceId, CancellationToken ct = default) =>
+        Task.FromResult<DateTimeOffset?>(null);
+
     public Dictionary<string, string> BuildEnvironment(string boxApiKey) => new()
     {
         ["TURBOOCR_API_KEY"] = boxApiKey,

@@ -26,6 +26,13 @@ public interface ICloudProvider
     /// </summary>
     Task TerminateWorkspaceAsync(ProviderCredential credential, string workspaceId, CancellationToken ct = default);
 
+    /// <summary>
+    /// Waktu container mulai berjalan (state Starting/Running) untuk provider yang baru
+    /// menagih sejak container mulai (mis. SaladCloud). Null bila belum/tidak tersedia.
+    /// Provider yang menagih sejak request dibuat (RunPod) tidak memerlukan ini.
+    /// </summary>
+    Task<DateTimeOffset?> GetContainerStartedAtUtcAsync(ProviderCredential credential, string workspaceId, CancellationToken ct = default);
+
     /// <summary>Env yang di-inject ke box (mis. TURBOOCR_API_KEY).</summary>
     Dictionary<string, string> BuildEnvironment(string boxApiKey);
 

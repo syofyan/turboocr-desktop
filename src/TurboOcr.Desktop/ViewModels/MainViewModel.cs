@@ -1136,7 +1136,8 @@ public sealed partial class MainViewModel : ObservableObject
         var outputDir = OutputDirectory.Trim();
         LastOutputDirectory = summary.Files.Count > 0 && Directory.Exists(outputDir) ? outputDir : "";
         SummaryDetailText =
-            $"Durasi: {CostEstimator.FormatDuration(summary.Duration)} · " +
+            $"Durasi proses: {CostEstimator.FormatDuration(summary.Duration)} · " +
+            $"Durasi tertagih: {CostEstimator.FormatDuration(summary.BillingDuration)} · " +
             $"Estimasi biaya box: {CostEstimator.FormatUsd(summary.EstimatedCostUsd)} " +
             $"({summary.ComputeOptionTitle}, ${summary.PricePerHour.ToString("0.00", CultureInfo.InvariantCulture)}/jam)";
 

@@ -74,7 +74,10 @@ public class OcrJobServiceTests : IDisposable
     {
         public string Key => "fake";
         public string DisplayName => "Fake";
-        public bool BillsFromRequestStart => true;
+        public bool BillsFromRequestStart { get; set; } = true;
+        public DateTimeOffset? CreatedAtUtc { get; set; }
+        public DateTimeOffset? ContainerStartedAtUtc { get; set; }
+        public int ContainerStartCalls { get; private set; }
         public IReadOnlyList<ComputeOption> ComputeOptions { get; } = new[]
         {
             new ComputeOption { Key = "sm120-5090", Title = "RTX 5090", VramGb = 32, PricePerHour = 0.36, DefaultConcurrency = 12 },
@@ -108,6 +111,7 @@ public class OcrJobServiceTests : IDisposable
                 ProxyBaseUrl = ProxyBaseUrl,
                 Image = spec.Image,
                 ComputeOptionKey = spec.ComputeOptionKey,
+                CreatedAtUtc = CreatedAtUtc,
             });
         }
 
@@ -138,6 +142,12 @@ public class OcrJobServiceTests : IDisposable
             if (TerminateException != null) throw TerminateException;
             Terminated.Add(workspaceId);
             return Task.CompletedTask;
+        }
+
+        public Task<DateTimeOffset?> GetContainerStartedAtUtcAsync(ProviderCredential credential, string workspaceId, CancellationToken ct = default)
+        {
+            ContainerStartCalls++;
+            return Task.FromResult(ContainerStartedAtUtc);
         }
 
         public Dictionary<string, string> BuildEnvironment(string boxApiKey) => new() { ["TURBOOCR_API_KEY"] = boxApiKey };
@@ -471,6 +481,59 @@ public class OcrJobServiceTests : IDisposable
         Assert.Contains("403", summary.FatalError);
         Assert.Equal(0, provider.TerminateCalls);
         Assert.Equal(0, summary.EstimatedCostUsd);
+    }
+
+    [Fact]
+    public async Task Run_SaladBilling_StartsAtContainerStartedTime()
+    {
+        AddPdf("a.pdf");
+        var startedAt = DateTimeOffset.UtcNow.AddMinutes(-3);
+        var provider = new FakeProvider { BillsFromRequestStart = false, ContainerStartedAtUtc = startedAt };
+        var service = new OcrJobService(new FakeFactory(), (_, _) => Task.CompletedTask);
+
+        var summary = await service.RunAsync(BaseRequest(provider));
+
+        Assert.Null(summary.FatalError);
+        Assert.Equal(1, provider.ContainerStartCalls);
+        Assert.InRange(summary.BillingDuration, TimeSpan.FromMinutes(2.9), TimeSpan.FromMinutes(3.1));
+        Assert.True(summary.Duration < TimeSpan.FromMinutes(1));
+        Assert.Equal(
+            CostEstimator.EstimateUsd(provider.ComputeOptions[0].PricePerHour, summary.BillingDuration),
+            summary.EstimatedCostUsd, 9);
+    }
+
+    [Fact]
+    public async Task Run_RunPodBilling_StartsAtCreatedAtAndIgnoresContainerStart()
+    {
+        AddPdf("a.pdf");
+        var createdAt = DateTimeOffset.UtcNow.AddMinutes(-2);
+        var provider = new FakeProvider
+        {
+            BillsFromRequestStart = true,
+            CreatedAtUtc = createdAt,
+            ContainerStartedAtUtc = DateTimeOffset.UtcNow.AddMinutes(-20),
+        };
+        var service = new OcrJobService(new FakeFactory(), (_, _) => Task.CompletedTask);
+
+        var summary = await service.RunAsync(BaseRequest(provider));
+
+        Assert.Equal(0, provider.ContainerStartCalls);
+        Assert.InRange(summary.BillingDuration, TimeSpan.FromMinutes(1.9), TimeSpan.FromMinutes(2.1));
+    }
+
+    [Fact]
+    public async Task Run_SaladBilling_WithoutContainerStart_FallsBackToUrlReachable()
+    {
+        AddPdf("a.pdf");
+        var provider = new FakeProvider { BillsFromRequestStart = false, ContainerStartedAtUtc = null };
+        var service = new OcrJobService(new FakeFactory(), (_, _) => Task.CompletedTask);
+
+        var summary = await service.RunAsync(BaseRequest(provider));
+
+        Assert.Null(summary.FatalError);
+        Assert.True(provider.ContainerStartCalls >= 1);
+        Assert.True(summary.BillingDuration >= TimeSpan.Zero);
+        Assert.True(summary.BillingDuration <= summary.Duration);
     }
 
     [Fact]

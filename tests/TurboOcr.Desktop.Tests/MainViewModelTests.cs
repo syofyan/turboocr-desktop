@@ -48,6 +48,8 @@ public class MainViewModelTests : IDisposable
         public string Key { get; }
         public string DisplayName { get; }
         public bool BillsFromRequestStart => true;
+        public Task<DateTimeOffset?> GetContainerStartedAtUtcAsync(ProviderCredential credential, string workspaceId, CancellationToken ct = default) =>
+            Task.FromResult<DateTimeOffset?>(null);
         public IReadOnlyList<ComputeOption> ComputeOptions { get; }
         public int CreateCalls { get; private set; }
         public int ValidateCalls { get; private set; }
@@ -557,6 +559,8 @@ public class MainViewModelTests : IDisposable
         Assert.Equal("0", vm.SummaryFailedText);
         Assert.Equal("1/1", vm.SummaryTablePagesText);
         Assert.Contains("Estimasi biaya", vm.SummaryDetailText);
+        Assert.Contains("Durasi proses:", vm.SummaryDetailText);
+        Assert.Contains("Durasi tertagih:", vm.SummaryDetailText);
         Assert.Contains("Selesai", vm.PhaseText);
         Assert.StartsWith("1/1 file · 1/1 halaman", vm.ProgressText);
         Assert.True(vm.HasSummary);

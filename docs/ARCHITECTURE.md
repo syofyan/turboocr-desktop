@@ -47,7 +47,7 @@ Settings disimpan saat pindah halaman, mulai OCR, dan saat aplikasi ditutup. Saa
    - Markdown gambar: `POST /ocr/markdown?embed=1` → simpan respons `text/markdown` ke `markdown/<rel>.md`.
    - Both: Markdown dulu, lalu JSON; 2 unit progres per halaman (gambar = 1 halaman).
    - `HttpTurboOcrClient` mengirim `Authorization: Bearer <TURBOOCR_API_KEY>`, retry status 429/500/502/503/504 serta timeout/jaringan (exponential backoff, menghormati `Retry-After`), dan tidak pernah menulis API key ke pesan error.
-6. Di blok `finally`, box **langsung dihapus** secara seragam untuk semua provider lewat `TerminateWorkspaceAsync` (SaladCloud: `DELETE` container group; RunPod: `DELETE` pod), retry 3×. Tidak ada fallback stop; bila tetap gagal, ringkasan berisi peringatan untuk menghapus manual di dashboard provider. Ringkasan memuat jumlah file/halaman/halaman bertabel/gagal, file 0 tabel, durasi, durasi billing, dan estimasi biaya.
+6. Di blok `finally`, box **langsung dihapus** secara seragam untuk semua provider lewat `TerminateWorkspaceAsync` (SaladCloud: `DELETE` container group; RunPod: `DELETE` pod), retry 3×. Tidak ada fallback stop; bila tetap gagal, ringkasan berisi peringatan untuk menghapus manual di dashboard provider. Ringkasan memuat jumlah file/halaman/halaman bertabel/gagal, file 0 tabel, durasi proses, durasi billing, dan estimasi biaya. Awal billing: RunPod = `createdAt` pod (fallback waktu request create, karena ditagih sejak pod dibuat); SaladCloud = `update_time` instance state Starting/Running dari `/containers/{id}/instances` (fallback waktu endpoint merespons), karena SaladCloud baru menagih sejak container mulai.
 
 ## Kontrak output
 

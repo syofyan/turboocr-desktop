@@ -311,6 +311,34 @@ public sealed class SaladCloudProvider : ICloudProvider
         return ParseWorkspace(doc.RootElement, "");
     }
 
+    public async Task<DateTimeOffset?> GetContainerStartedAtUtcAsync(ProviderCredential credential, string workspaceId, CancellationToken ct = default)
+    {
+        EnsureCredential(credential);
+        using var req = NewRequest(HttpMethod.Get,
+            ProjectPath(credential, $"/containers/{Uri.EscapeDataString(workspaceId)}/instances"), credential);
+        using var resp = await _http.SendAsync(req, ct).ConfigureAwait(false);
+        if (resp.StatusCode == HttpStatusCode.NotFound)
+            return null;
+        if (!resp.IsSuccessStatusCode)
+            throw await ErrorAsync(resp, ct).ConfigureAwait(false);
+        var text = await resp.Content.ReadAsStringAsync(ct).ConfigureAwait(false);
+        using var doc = JsonDocument.Parse(text);
+        if (!doc.RootElement.TryGetProperty("instances", out var instances) || instances.ValueKind != JsonValueKind.Array)
+            return null;
+        foreach (var inst in instances.EnumerateArray())
+        {
+            if (inst.ValueKind != JsonValueKind.Object) continue;
+            var state = Str(inst, "state").Trim().ToLowerInvariant();
+            // API tidak punya state "starting" terpisah: instance "running" dengan
+            // started=false berarti Starting — saat itulah billing SaladCloud mulai.
+            if (state is not ("running" or "starting")) continue;
+            var raw = Str(inst, "update_time");
+            if (DateTimeOffset.TryParse(raw, CultureInfo.InvariantCulture, DateTimeStyles.RoundtripKind, out var parsed))
+                return parsed;
+        }
+        return null;
+    }
+
     public async Task StartWorkspaceAsync(ProviderCredential credential, string workspaceId, CancellationToken ct = default)
     {
         EnsureCredential(credential);
