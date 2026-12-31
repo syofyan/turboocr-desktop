@@ -23,14 +23,19 @@ public partial class MainWindow : Window
 
     void OnInputDragOver(object? sender, DragEventArgs e)
     {
+        if (DataContext is MainViewModel vm && vm.IsRunning)
+        {
+            e.DragEffects = DragDropEffects.None;
+            return;
+        }
         if (!e.DataTransfer.Contains(DataFormat.File))
         {
             e.DragEffects = DragDropEffects.None;
             return;
         }
         e.DragEffects = DragDropEffects.Copy;
-        if (DataContext is MainViewModel vm)
-            vm.IsInputDragOver = true;
+        if (DataContext is MainViewModel target)
+            target.IsInputDragOver = true;
         e.Handled = true;
     }
 
@@ -44,6 +49,11 @@ public partial class MainWindow : Window
     {
         if (DataContext is MainViewModel vm)
             vm.IsInputDragOver = false;
+        if (DataContext is MainViewModel running && running.IsRunning)
+        {
+            e.Handled = true;
+            return;
+        }
 
         var files = e.DataTransfer.TryGetFiles();
         var paths = files?.Select(f => f.TryGetLocalPath());

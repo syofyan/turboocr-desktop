@@ -555,6 +555,64 @@ public class MainViewModelTests : IDisposable
     }
 
     [Fact]
+    public async Task GpuAndProviderSelection_AreLockedWhileJobIsRunning()
+    {
+        AddPdf();
+        var readyStarted = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var (vm, salad, _, _, _, _, _) = CreateVm(configureClient: client =>
+        {
+            client.ReadyHandler = async ct =>
+            {
+                readyStarted.TrySetResult();
+                await Task.Delay(Timeout.Infinite, ct);
+                return true;
+            };
+        });
+        FillValidSalad(vm, _input, _output);
+        var startTask = vm.StartOcrCommand.ExecuteAsync(null);
+        await readyStarted.Task;
+
+        Assert.Equal("sm120-5090", vm.SelectedComputeOption!.Key);
+        Assert.All(vm.GpuFamilies.SelectMany(f => f.Options), o => Assert.False(o.CanSelect));
+
+        // Klik/command langsung saat running tidak boleh mengubah GPU atau provider.
+        var rtx4090 = vm.GpuFamilies.SelectMany(f => f.Options).Single(o => o.Option.Key == "sm89-4090");
+        rtx4090.SelectCommand.Execute(null);
+        vm.SelectStandarCommand.Execute(null);
+        vm.SelectCepatCommand.Execute(null);
+        vm.SelectRunPodCommand.Execute(null);
+
+        Assert.Equal("sm120-5090", vm.SelectedComputeOption!.Key);
+        Assert.True(vm.IsSaladSelected);
+        Assert.Same(salad, vm.SelectedProvider.Provider);
+
+        await vm.ShutdownAsync(TimeSpan.FromSeconds(5));
+        await startTask;
+
+        Assert.All(vm.GpuFamilies.SelectMany(f => f.Options), o => Assert.True(o.CanSelect));
+    }
+
+    [Fact]
+    public async Task StartJob_AfterLivePricing_SummaryUsesEffectiveLivePrice()
+    {
+        AddPdf();
+        var (vm, salad, _, _, _, _, _) = CreateVm();
+        FillValidSalad(vm, _input, _output);
+        salad.PricingQuotes = new[]
+        {
+            new ComputePriceQuote { ComputeOptionKey = "sm120-5090", PricePerHour = 0.52, Availability = "HIGH", Available = true },
+        };
+        await vm.RefreshPricingCommand.ExecuteAsync(null);
+        Assert.Contains("$0.52/jam", vm.ActiveGpuPriceText);
+
+        await vm.StartOcrCommand.ExecuteAsync(null);
+
+        Assert.False(vm.HasError);
+        Assert.Contains("$0.52/jam", vm.SummaryDetailText);
+        Assert.Contains("RTX 5090", vm.SummaryDetailText);
+    }
+
+    [Fact]
     public async Task ProgressElapsed_TicksEverySecondWhileJobIsRunning()
     {
         AddPdf();

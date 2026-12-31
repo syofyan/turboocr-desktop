@@ -43,7 +43,13 @@ public sealed partial class GpuOptionItem : ObservableObject
     [ObservableProperty] private double? _livePricePerHour;
     [ObservableProperty] private string _availability = "";
     [ObservableProperty] private bool _hasAvailability;
-    [ObservableProperty] private bool _canSelect = true;
+    [ObservableProperty] private bool _isAvailable = true;
+    [ObservableProperty] private bool _isLocked;
+
+    public bool CanSelect => IsAvailable && !IsLocked;
+
+    partial void OnIsAvailableChanged(bool value) => OnPropertyChanged(nameof(CanSelect));
+    partial void OnIsLockedChanged(bool value) => OnPropertyChanged(nameof(CanSelect));
 
     public IRelayCommand SelectCommand { get; }
 
@@ -97,7 +103,7 @@ public sealed partial class GpuOptionItem : ObservableObject
         LivePricePerHour = quote.PricePerHour;
         Availability = quote.Availability ?? "";
         HasAvailability = !string.IsNullOrWhiteSpace(quote.Availability);
-        CanSelect = quote.Available;
+        IsAvailable = quote.Available;
     }
 
     partial void OnIsSelectedChanged(bool value)
@@ -465,10 +471,13 @@ public sealed partial class MainViewModel : ObservableObject
     partial void OnIsRunningChanged(bool value)
     {
         OnPropertyChanged(nameof(IsNotRunning));
+        foreach (var item in GpuFamilies.SelectMany(f => f.Options))
+            item.IsLocked = value;
         StartOcrCommand.NotifyCanExecuteChanged();
         CancelCommand.NotifyCanExecuteChanged();
         TestConnectionCommand.NotifyCanExecuteChanged();
         RefreshPricingCommand.NotifyCanExecuteChanged();
+        RefreshTagsCommand.NotifyCanExecuteChanged();
     }
 
     partial void OnIsTestingConnectionChanged(bool value) => TestConnectionCommand.NotifyCanExecuteChanged();
@@ -505,6 +514,7 @@ public sealed partial class MainViewModel : ObservableObject
 
     void SelectComputeKey(string key)
     {
+        if (IsRunning) return;
         var option = ComputeOptions.FirstOrDefault(o => o.Key.Equals(key, StringComparison.OrdinalIgnoreCase));
         if (option != null) SelectedComputeOption = option;
     }
@@ -576,6 +586,7 @@ public sealed partial class MainViewModel : ObservableObject
 
     void SelectGpuOption(GpuOptionItem item)
     {
+        if (IsRunning) return;
         SelectedComputeOption = item.Option;
     }
 
@@ -615,6 +626,7 @@ public sealed partial class MainViewModel : ObservableObject
 
     void SelectProviderByKey(string key)
     {
+        if (IsRunning) return;
         var item = Providers.FirstOrDefault(p => p.Provider.Key.Equals(key, StringComparison.OrdinalIgnoreCase));
         if (item != null && !ReferenceEquals(item, SelectedProvider))
             SelectedProvider = item;
@@ -760,21 +772,23 @@ public sealed partial class MainViewModel : ObservableObject
         }
     }
 
-    bool CanRefreshTags => !IsRefreshingTags;
+    bool CanRefreshTags => !IsRefreshingTags && !IsRunning;
 
     [RelayCommand]
     async Task BrowseInputAsync()
     {
+        if (IsRunning) return;
         var picked = await _folderPicker.PickFolderAsync("Pilih folder input", InputDirectory).ConfigureAwait(true);
-        if (!string.IsNullOrWhiteSpace(picked))
+        if (!IsRunning && !string.IsNullOrWhiteSpace(picked))
             InputDirectory = picked;
     }
 
     [RelayCommand]
     async Task BrowseOutputAsync()
     {
+        if (IsRunning) return;
         var picked = await _folderPicker.PickFolderAsync("Pilih folder hasil", OutputDirectory).ConfigureAwait(true);
-        if (!string.IsNullOrWhiteSpace(picked))
+        if (!IsRunning && !string.IsNullOrWhiteSpace(picked))
             OutputDirectory = picked;
     }
 
@@ -849,11 +863,26 @@ public sealed partial class MainViewModel : ObservableObject
         PhaseText = "Menyiapkan…";
 
         _cts = new CancellationTokenSource();
+        var effectiveComputeOption = gpuItem is null
+            ? SelectedComputeOption
+            : new ComputeOption
+            {
+                Key = SelectedComputeOption.Key,
+                Title = SelectedComputeOption.Title,
+                Subtitle = SelectedComputeOption.Subtitle,
+                FamilyKey = SelectedComputeOption.FamilyKey,
+                FamilyTitle = SelectedComputeOption.FamilyTitle,
+                VramGb = SelectedComputeOption.VramGb,
+                PricePerHour = gpuItem.EffectivePricePerHour,
+                DefaultConcurrency = SelectedComputeOption.DefaultConcurrency,
+                IsRecommended = SelectedComputeOption.IsRecommended,
+            };
+
         var request = new OcrJobRequest
         {
             Provider = provider,
             Credential = credential,
-            ComputeOption = SelectedComputeOption,
+            ComputeOption = effectiveComputeOption,
             ImageRef = imageRef,
             InputDirectory = InputDirectory.Trim(),
             OutputDirectory = OutputDirectory.Trim(),

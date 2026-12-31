@@ -486,7 +486,7 @@
                         </DataTemplate>
                       </ComboBox.ItemTemplate>
                     </ComboBox>
-                    <Button Content="Perbarui Daftar Tag" Command="{Binding RefreshTagsCommand}" />
+                    <Button Content="Perbarui Daftar Tag" Command="{Binding RefreshTagsCommand}" IsEnabled="{Binding IsNotRunning}" />
                   </StackPanel>
                   <TextBlock Text="{Binding ImageTagStatus}" Classes="caption" TextWrapping="Wrap" />
                   <TextBlock Text="{Binding SelectedImageTagDetails}" Classes="caption" FontFamily="monospace"
