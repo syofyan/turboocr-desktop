@@ -57,7 +57,7 @@ public sealed class SaladCloudProvider : ICloudProvider
         {
             Key = "sm120-5090", Title = "RTX 5090", Subtitle = "32 GB VRAM",
             FamilyKey = "sm_120", FamilyTitle = FamilyBlackwell,
-            VramGb = 32, PricePerHour = 0.37, DefaultConcurrency = 12, IsRecommended = true,
+            VramGb = 32, PricePerHour = 0.37, DefaultConcurrency = 12,
         },
         new ComputeOption
         {

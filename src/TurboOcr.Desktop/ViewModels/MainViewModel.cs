@@ -55,8 +55,6 @@ public sealed partial class GpuOptionItem : ObservableObject
 
     public string Title => Option.Title;
     public string VramText => Option.VramGb > 0 ? $"{Option.VramGb} GB VRAM" : Option.Subtitle;
-    public string Badge => Option.IsRecommended ? "REKOMENDASI" : "";
-    public bool HasBadge => Option.IsRecommended;
     public double EffectivePricePerHour => LivePricePerHour ?? Option.PricePerHour;
     public string PriceText => "$" + EffectivePricePerHour.ToString("0.00", CultureInfo.InvariantCulture) + "/jam";
     public string PriceTagLabel => LivePricePerHour.HasValue ? "LIVE" : "ESTIMASI";
@@ -625,11 +623,30 @@ public sealed partial class MainViewModel : ObservableObject
                 updated++;
             }
 
+            // Jika GPU terpilih ternyata stok habis, pindah otomatis ke GPU tersedia
+            // (utamakan preset Standar, lalu Cepat, lalu GPU tersedia pertama).
+            string? autoSwitchedTo = null;
+            var selectedItem = SelectedComputeOption is { } selected ? FindGpuItem(selected.Key) : null;
+            if (selectedItem is { CanSelect: false })
+            {
+                var replacement =
+                    FindGpuItem(StandarPresetKey) is { CanSelect: true } standar ? standar :
+                    FindGpuItem(CepatPresetKey) is { CanSelect: true } cepat ? cepat :
+                    GpuFamilies.SelectMany(f => f.Options).FirstOrDefault(o => o.CanSelect);
+                if (replacement != null)
+                {
+                    SelectedComputeOption = replacement.Option;
+                    autoSwitchedTo = replacement.Option.Title;
+                }
+            }
+
             _hasLiveQuotes = updated > 0;
             PricingStatusIsError = false;
             PricingStatusMessage = updated > 0
                 ? $"Harga dan stok berhasil diperbarui dari {provider.DisplayName} ({updated} GPU) pada pukul {DateTime.Now:HH:mm}."
                 : $"Data harga terbaru tidak tersedia dari {provider.DisplayName}; menggunakan estimasi statis.";
+            if (autoSwitchedTo != null)
+                PricingStatusMessage += $" GPU sebelumnya stok habis, otomatis beralih ke {autoSwitchedTo}.";
             OnPropertyChanged(nameof(PricingStatusBrush));
             OnPropertyChanged(nameof(StandarPresetSubtitle));
             OnPropertyChanged(nameof(CepatPresetSubtitle));
@@ -947,7 +964,6 @@ public sealed partial class MainViewModel : ObservableObject
                 VramGb = SelectedComputeOption.VramGb,
                 PricePerHour = gpuItem.EffectivePricePerHour,
                 DefaultConcurrency = SelectedComputeOption.DefaultConcurrency,
-                IsRecommended = SelectedComputeOption.IsRecommended,
             };
 
         var request = new OcrJobRequest

@@ -466,12 +466,7 @@
                                           BorderBrush="{Binding DotBorder}" Background="{Binding DotFill}"
                                           VerticalAlignment="Top" Margin="0,2,0,0" />
                                   <StackPanel Grid.Column="1" Spacing="5">
-                                    <StackPanel Orientation="Horizontal" Spacing="10">
-                                      <TextBlock Text="{Binding Title}" FontSize="15" FontWeight="SemiBold" Foreground="{Binding TitleColor}" />
-                                      <Border IsVisible="{Binding HasBadge}" Background="{StaticResource PrimarySoft}" CornerRadius="5" Padding="6,2" VerticalAlignment="Center">
-                                        <TextBlock Text="{Binding Badge}" Foreground="{StaticResource Primary}" FontSize="8" FontWeight="Bold" />
-                                      </Border>
-                                    </StackPanel>
+                                    <TextBlock Text="{Binding Title}" FontSize="15" FontWeight="SemiBold" Foreground="{Binding TitleColor}" />
                                     <TextBlock Text="{Binding VramText}" Classes="muted" TextWrapping="Wrap" />
                                   </StackPanel>
                                   <StackPanel Grid.Column="2" HorizontalAlignment="Right" Spacing="5">

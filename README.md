@@ -71,7 +71,7 @@ Biaya praktis mulai saat container berjalan (termasuk starting image). Image Tur
 
 ## Estimasi biaya
 
-Harga GPU di aplikasi awalnya berupa tarif statis untuk **estimasi**; klik **Perbarui Harga & Stok** di halaman Provider & GPU untuk mengambil harga live + ketersediaan dari katalog provider (SaladCloud: `/gpu-classes` + `/availability/sce-gpu-availability`; RunPod: `/v2/catalog/gpus`). Bila refresh gagal, aplikasi tetap memakai estimasi statis dan menampilkan pesan. Tagihan sebenarnya tetap mengikuti dashboard masing-masing provider. Harga default di kode:
+Harga GPU di aplikasi awalnya berupa tarif statis untuk **estimasi**; harga & stok live otomatis di-refresh saat aplikasi start dan saat memilih/mengganti provider bila kredensial lengkap, serta bisa diperbarui manual lewat **Perbarui Harga & Stok** di halaman Provider & GPU (SaladCloud: `/gpu-classes` + `/availability/sce-gpu-availability`; RunPod: `/v2/catalog/gpus`). Jika GPU yang dipilih ternyata stok habis, aplikasi otomatis beralih ke GPU tersedia (prioritas preset Standar, lalu Cepat) dan menampilkan pemberitahuan. Bila refresh gagal, aplikasi tetap memakai estimasi statis dan menampilkan pesan. Tidak ada badge rekomendasi GPU. Tagihan sebenarnya tetap mengikuti dashboard masing-masing provider. Harga default di kode:
 
 | Provider | Arsitektur | GPU | VRAM | Harga estimasi |
 |---|---|---|---:|---:|

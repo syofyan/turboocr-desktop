@@ -23,7 +23,6 @@ public sealed class ComputeOption
     public int VramGb { get; init; }
     public double PricePerHour { get; init; }
     public int DefaultConcurrency { get; init; } = 12;
-    public bool IsRecommended { get; init; }
 }
 
 /// <summary>Harga live + ketersediaan satu ComputeOption dari katalog provider.</summary>

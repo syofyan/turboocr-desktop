@@ -265,7 +265,6 @@ public class RunPodProviderTests
             provider.ComputeOptions.Select(o => (o.Key, o.FamilyKey, o.Subtitle, o.PricePerHour)));
         Assert.Equal(3, provider.ComputeOptions.Count(o => o.FamilyTitle == "Blackwell · sm_120"));
         Assert.Equal(3, provider.ComputeOptions.Count(o => o.FamilyTitle == "Ada · sm_89"));
-        Assert.Single(provider.ComputeOptions, o => o.IsRecommended && o.Key == "sm120-5090");
     }
 
     [Theory]

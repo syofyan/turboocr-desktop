@@ -318,8 +318,6 @@ public class SaladCloudProviderTests
             provider.ComputeOptions.Select(o => (o.Key, o.FamilyKey, o.Subtitle, o.PricePerHour)));
         Assert.Contains(provider.ComputeOptions, o => o.FamilyTitle == "Blackwell");
         Assert.Contains(provider.ComputeOptions, o => o.FamilyTitle == "Ada");
-        Assert.Single(provider.ComputeOptions, o => o.IsRecommended);
-        Assert.Equal("sm120-5090", provider.ComputeOptions.Single(o => o.IsRecommended).Key);
         Assert.All(provider.ComputeOptions, o => Assert.False(string.IsNullOrWhiteSpace(o.FamilyTitle)));
     }
 

@@ -38,7 +38,7 @@ public class MainViewModelTests : IDisposable
                 new ComputeOption { Key = "sm120-5060ti", Title = "RTX 5060 Ti", Subtitle = "16 GB VRAM", VramGb = 16, PricePerHour = 0.10, FamilyKey = "sm_120", FamilyTitle = "Blackwell · sm_120", DefaultConcurrency = 12 },
                 new ComputeOption { Key = "sm120-5070ti", Title = "RTX 5070 Ti", Subtitle = "16 GB VRAM", VramGb = 16, PricePerHour = 0.16, FamilyKey = "sm_120", FamilyTitle = "Blackwell · sm_120", DefaultConcurrency = 12 },
                 new ComputeOption { Key = "sm120-5080", Title = "RTX 5080", Subtitle = "16 GB VRAM", VramGb = 16, PricePerHour = 0.21, FamilyKey = "sm_120", FamilyTitle = "Blackwell · sm_120", DefaultConcurrency = 12 },
-                new ComputeOption { Key = "sm120-5090", Title = "RTX 5090", Subtitle = "32 GB VRAM", VramGb = 32, PricePerHour = 0.37, FamilyKey = "sm_120", FamilyTitle = "Blackwell · sm_120", DefaultConcurrency = 12, IsRecommended = true },
+                new ComputeOption { Key = "sm120-5090", Title = "RTX 5090", Subtitle = "32 GB VRAM", VramGb = 32, PricePerHour = 0.37, FamilyKey = "sm_120", FamilyTitle = "Blackwell · sm_120", DefaultConcurrency = 12 },
                 new ComputeOption { Key = "sm89-4060ti", Title = "RTX 4060 Ti", Subtitle = "16 GB VRAM", VramGb = 16, PricePerHour = 0.10, FamilyKey = "sm_89", FamilyTitle = "Ada · sm_89", DefaultConcurrency = 12 },
                 new ComputeOption { Key = "sm89-4070ti-super", Title = "RTX 4070 Ti Super", Subtitle = "16 GB VRAM", VramGb = 16, PricePerHour = 0.14, FamilyKey = "sm_89", FamilyTitle = "Ada · sm_89", DefaultConcurrency = 12 },
                 new ComputeOption { Key = "sm89-4080", Title = "RTX 4080", Subtitle = "16 GB VRAM", VramGb = 16, PricePerHour = 0.16, FamilyKey = "sm_89", FamilyTitle = "Ada · sm_89", DefaultConcurrency = 12 },
@@ -358,6 +358,27 @@ public class MainViewModelTests : IDisposable
         Assert.Equal("LIVE", rtx5090.PriceTagLabel);
         Assert.Equal("$1.55/jam", vm.ActiveGpuPriceText);
         Assert.Contains("diperbarui", vm.PricingStatusMessage);
+    }
+
+    [Fact]
+    public async Task RefreshPricing_SelectedGpuUnavailable_AutoSwitchesToAvailablePreset()
+    {
+        var (vm, salad, _, _, _, _, _) = CreateVm();
+        vm.SaladApiKey = "salad-key";
+        vm.SaladOrganization = "my-org";
+        vm.SaladProject = "default";
+        Assert.Equal("sm120-5090", vm.SelectedComputeOption!.Key);
+        salad.PricingQuotes = new[]
+        {
+            new ComputePriceQuote { ComputeOptionKey = "sm120-5090", PricePerHour = 0.37, Availability = "NONE", Available = false },
+            new ComputePriceQuote { ComputeOptionKey = "sm89-4090", PricePerHour = 0.25, Availability = "HIGH", Available = true },
+        };
+
+        await vm.RefreshPricingCommand.ExecuteAsync(null);
+
+        Assert.Equal("sm89-4090", vm.SelectedComputeOption!.Key);
+        Assert.Contains("stok habis", vm.PricingStatusMessage);
+        Assert.Contains("RTX 4090", vm.PricingStatusMessage);
     }
 
     [Fact]
@@ -881,7 +902,6 @@ public class MainViewModelTests : IDisposable
         Assert.Contains("$0.37/jam", vm.ActiveGpuPriceText);
         var selected = vm.GpuFamilies[0].Options.Single(o => o.Option.Key == "sm120-5090");
         Assert.True(selected.IsSelected);
-        Assert.True(selected.HasBadge);
         Assert.Contains("32 GB", selected.VramText);
         Assert.Contains("$0.37/jam", selected.PriceText);
         Assert.Equal("ESTIMASI", selected.PriceTagLabel);
@@ -995,7 +1015,7 @@ public class MainViewModelTests : IDisposable
         {
             new ComputeOption { Key = "sm120-pro4000", Title = "RTX PRO 4000 Blackwell", Subtitle = "24 GB VRAM", VramGb = 24, PricePerHour = 0.57, FamilyKey = "sm_120", FamilyTitle = "Blackwell · sm_120", DefaultConcurrency = 12 },
             new ComputeOption { Key = "sm120-pro4500", Title = "RTX PRO 4500 Blackwell", Subtitle = "32 GB VRAM", VramGb = 32, PricePerHour = 0.72, FamilyKey = "sm_120", FamilyTitle = "Blackwell · sm_120", DefaultConcurrency = 12 },
-            new ComputeOption { Key = "sm120-5090", Title = "GeForce RTX 5090", Subtitle = "32 GB VRAM", VramGb = 32, PricePerHour = 1.39, FamilyKey = "sm_120", FamilyTitle = "Blackwell · sm_120", DefaultConcurrency = 12, IsRecommended = true },
+            new ComputeOption { Key = "sm120-5090", Title = "GeForce RTX 5090", Subtitle = "32 GB VRAM", VramGb = 32, PricePerHour = 1.39, FamilyKey = "sm_120", FamilyTitle = "Blackwell · sm_120", DefaultConcurrency = 12 },
         };
         var (vm, _, _, _, _, _, _) = CreateVm(runpodOptions: runpodOptions);
         vm.SelectRunPodCommand.Execute(null);
