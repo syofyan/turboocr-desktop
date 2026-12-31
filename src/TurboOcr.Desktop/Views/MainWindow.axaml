@@ -375,17 +375,17 @@
                   <Button Classes="presetCard" Classes.selected="{Binding IsStandarPresetSelected}"
                           Command="{Binding SelectStandarCommand}" IsEnabled="{Binding IsNotRunning}">
                     <StackPanel Spacing="4">
-                      <TextBlock Text="Standar" FontSize="15" FontWeight="Bold" Foreground="{StaticResource Slate900}" />
+                      <TextBlock Text="Standar" FontSize="15" FontWeight="Bold" Foreground="{StaticResource Slate900}" Padding="0,0,0,3"/>
                       <TextBlock Text="{Binding StandarPresetSubtitle}" FontSize="12" FontWeight="SemiBold" Foreground="{StaticResource Slate700}" TextWrapping="Wrap" />
-                      <TextBlock Text="Tarif per jam lebih rendah · sesuai untuk jumlah dokumen sedikit" Classes="caption" TextWrapping="Wrap" />
+                      <TextBlock Text="Tarif per jam lebih rendah." Classes="caption" TextWrapping="Wrap"  />
                     </StackPanel>
                   </Button>
                   <Button Grid.Column="1" Classes="presetCard" Classes.selected="{Binding IsCepatPresetSelected}"
                           Command="{Binding SelectCepatCommand}" IsEnabled="{Binding IsNotRunning}">
                     <StackPanel Spacing="4">
-                      <TextBlock Text="Cepat" FontSize="15" FontWeight="Bold" Foreground="{StaticResource Slate900}" />
+                      <TextBlock Text="Cepat" FontSize="15" FontWeight="Bold" Foreground="{StaticResource Slate900}" Padding="0,0,0,3"/>
                       <TextBlock Text="{Binding CepatPresetSubtitle}" FontSize="12" FontWeight="SemiBold" Foreground="{StaticResource Slate700}" TextWrapping="Wrap" />
-                      <TextBlock Text="Lebih cepat · direkomendasikan untuk jumlah dokumen banyak" Classes="caption" TextWrapping="Wrap" />
+                      <TextBlock Text="Lebih cepat." Classes="caption" TextWrapping="Wrap" />
                     </StackPanel>
                   </Button>
                 </Grid>

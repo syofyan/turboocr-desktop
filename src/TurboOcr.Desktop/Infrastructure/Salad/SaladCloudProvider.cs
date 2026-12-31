@@ -30,8 +30,8 @@ public sealed class SaladCloudProvider : ICloudProvider
         ["sm89-4090"] = "RTX 4090 (24 GB)",
     };
 
-    const string FamilyBlackwell = "Blackwell · sm_120";
-    const string FamilyAda = "Ada · sm_89";
+    const string FamilyBlackwell = "Blackwell";
+    const string FamilyAda = "Ada";
 
     static readonly IReadOnlyList<ComputeOption> Options = new[]
     {

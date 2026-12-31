@@ -274,8 +274,8 @@ public sealed partial class MainViewModel : ObservableObject
 
     public string CurrentPageTitle => CurrentPage switch
     {
-        AppPage.Provider => "Provider dan GPU",
-        AppPage.Image => "Image TurboOCR",
+        AppPage.Provider => "Provider GPU",
+        AppPage.Image => "Docker Image TurboOCR",
         AppPage.About => "Informasi",
         _ => "Proses OCR",
     };
@@ -671,7 +671,7 @@ public sealed partial class MainViewModel : ObservableObject
                 {
                     FamilyKey = familyKey,
                     Title = title,
-                    Subtitle = $"Arsitektur {badge} · TensorRT terpasang di dalam image",
+                    Subtitle = $"Arsitektur {badge}",
                     Options = group.Select(o => new GpuOptionItem(o, SelectGpuOption)).ToList(),
                 });
             }
