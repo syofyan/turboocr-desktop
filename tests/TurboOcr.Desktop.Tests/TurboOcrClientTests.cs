@@ -117,11 +117,11 @@ public class TurboOcrClientTests : IDisposable
     [Fact]
     public async Task RecognizeJsonAsync_RetriesAfterTimeoutThenSucceeds()
     {
-        var http = new FakeHttp(async (req, attempt) =>
+        var http = new FakeHttp(async (req, attempt, ct) =>
         {
             if (attempt == 1)
             {
-                await Task.Delay(TimeSpan.FromSeconds(5), new CancellationTokenSource(TimeSpan.FromMilliseconds(50)).Token);
+                await Task.Delay(TimeSpan.FromSeconds(5), ct);
             }
             return FakeHttp.Json(JsonResponse);
         });
