@@ -40,7 +40,7 @@
                 <TextBlock Text="2" FontSize="11" FontWeight="Bold" Foreground="{StaticResource Slate600}"
                            HorizontalAlignment="Center" VerticalAlignment="Center" />
               </Border>
-              <TextBlock Text="Provider &amp; GPU" VerticalAlignment="Center" />
+              <TextBlock Text="Provider dan GPU" VerticalAlignment="Center" />
             </StackPanel>
           </Button>
           <Button Classes="nav" Classes.active="{Binding IsImagePage}" Command="{Binding GoImageCommand}">
@@ -58,7 +58,7 @@
                 <TextBlock Text="i" FontSize="11" FontWeight="Bold" Foreground="{StaticResource Slate600}"
                            HorizontalAlignment="Center" VerticalAlignment="Center" />
               </Border>
-              <TextBlock Text="Tentang &amp; Kredit" VerticalAlignment="Center" />
+              <TextBlock Text="Tentang dan Kredit" VerticalAlignment="Center" />
             </StackPanel>
           </Button>
         </StackPanel>
@@ -72,11 +72,11 @@
               <TextBlock Text="{Binding SelectedComputeOption.Title}" Classes="muted" FontSize="11.5" />
               <StackPanel Orientation="Horizontal" Spacing="8" Margin="0,6,0,0">
                 <Border Width="8" Height="8" CornerRadius="4" Background="{StaticResource Success}" VerticalAlignment="Center" />
-                <TextBlock Text="Box dihapus otomatis" FontSize="11" Foreground="{StaticResource Success}" FontWeight="SemiBold" />
+                <TextBlock Text="Box dihapus secara otomatis" FontSize="11" Foreground="{StaticResource Success}" FontWeight="SemiBold" />
               </StackPanel>
             </StackPanel>
           </Border>
-          <TextBlock Text="v0.1.0 · MIT · Open Source" Classes="caption" Margin="4,0,0,0" />
+          <TextBlock Text="v0.1.0 · MIT · Sumber Terbuka" Classes="caption" Margin="4,0,0,0" />
         </StackPanel>
       </Grid>
     </Border>
@@ -104,13 +104,13 @@
                   </Border>
                   <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="4">
                     <TextBlock Text="Pilih Folder" Classes="h2" />
-                    <TextBlock Classes="muted" Text="Pilih folder berisi dokumen PDF atau gambar, atau seret &amp; lepas folder ke kartu ini. Folder hasil terisi otomatis bila masih kosong." TextWrapping="Wrap" />
+                    <TextBlock Classes="muted" Text="Pilih folder yang berisi dokumen PDF atau gambar, atau seret dan lepaskan folder ke kartu ini. Folder hasil akan terisi otomatis jika belum dipilih." TextWrapping="Wrap" />
                   </StackPanel>
                 </Grid>
 
                 <Border Background="{StaticResource PrimarySoft}" BorderBrush="{StaticResource PrimaryBorder}" BorderThickness="1"
                         CornerRadius="8" Padding="12,8" IsVisible="{Binding IsInputDragOver}">
-                  <TextBlock Text="Lepaskan folder di sini untuk mengisi folder input." Foreground="{StaticResource Primary}"
+                  <TextBlock Text="Lepaskan folder di area ini untuk mengisi folder input." Foreground="{StaticResource Primary}"
                              FontSize="12" FontWeight="SemiBold" />
                 </Border>
 
@@ -118,12 +118,12 @@
                   <TextBlock Classes="label" Text="Folder input" />
                   <Grid ColumnDefinitions="*,Auto" ColumnSpacing="10">
                     <TextBox Text="{Binding InputDirectory, Mode=TwoWay}" IsEnabled="{Binding IsNotRunning}"
-                             PlaceholderText="Pilih atau seret folder ke sini..." />
-                    <Button Grid.Column="1" Content="Pilih folder" Command="{Binding BrowseInputCommand}" IsEnabled="{Binding IsNotRunning}" />
+                             PlaceholderText="Pilih atau seret folder ke area ini..." />
+                    <Button Grid.Column="1" Content="Pilih Folder" Command="{Binding BrowseInputCommand}" IsEnabled="{Binding IsNotRunning}" />
                   </Grid>
                   <CheckBox Content="Sertakan subfolder" IsChecked="{Binding IncludeSubfolders, Mode=TwoWay}" IsEnabled="{Binding IsNotRunning}" />
                   <TextBlock Classes="caption" TextWrapping="Wrap"
-                             Text="Mendukung PDF dan gambar: PNG, JPG/JPEG, WEBP, BMP, TIFF." />
+                             Text="Format yang didukung: PDF dan gambar (PNG, JPG/JPEG, WEBP, BMP, TIFF)." />
                 </StackPanel>
 
                 <StackPanel Spacing="8">
@@ -131,10 +131,10 @@
                   <Grid ColumnDefinitions="*,Auto" ColumnSpacing="10">
                     <TextBox Text="{Binding OutputDirectory, Mode=TwoWay}" IsEnabled="{Binding IsNotRunning}"
                              PlaceholderText="Otomatis: &lt;folder input&gt;/ocr-output" />
-                    <Button Grid.Column="1" Content="Ubah folder" Command="{Binding BrowseOutputCommand}" IsEnabled="{Binding IsNotRunning}" />
+                    <Button Grid.Column="1" Content="Ubah Folder" Command="{Binding BrowseOutputCommand}" IsEnabled="{Binding IsNotRunning}" />
                   </Grid>
                   <TextBlock Classes="caption" TextWrapping="Wrap"
-                             Text="Subfolder input dipertahankan; hasil ditulis ke subfolder json/ dan/atau markdown/ di folder ini." />
+                             Text="Struktur subfolder input dipertahankan; hasil disimpan ke subfolder json/ dan/atau markdown/ di dalam folder ini." />
                 </StackPanel>
               </StackPanel>
             </Border>
@@ -148,7 +148,7 @@
                   </Border>
                   <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="4">
                     <TextBlock Text="Pilih format hasil" Classes="h2" />
-                    <TextBlock Classes="muted" Text="JSON untuk data lengkap, Markdown untuk teks siap baca, atau keduanya." TextWrapping="Wrap" />
+                    <TextBlock Classes="muted" Text="Pilih format keluaran: JSON untuk data lengkap, Markdown untuk teks siap baca, atau keduanya." TextWrapping="Wrap" />
                   </StackPanel>
                 </Grid>
 
@@ -158,7 +158,7 @@
                                  IsEnabled="{Binding IsNotRunning}" VerticalAlignment="Center">
                       <StackPanel Spacing="6" Margin="12,0,0,0" VerticalAlignment="Center">
                         <TextBlock Text="JSON" FontSize="14" FontWeight="SemiBold" Foreground="{StaticResource Slate900}" />
-                        <TextBlock Text="Teks + layout + tabel HTML" FontSize="12" Foreground="{StaticResource Slate500}"
+                        <TextBlock Text="Teks, layout, dan tabel HTML" FontSize="12" Foreground="{StaticResource Slate500}"
                                    TextWrapping="Wrap" LineHeight="17" />
                       </StackPanel>
                     </RadioButton>
@@ -178,14 +178,14 @@
                                  IsEnabled="{Binding IsNotRunning}" VerticalAlignment="Center">
                       <StackPanel Spacing="6" Margin="12,0,0,0" VerticalAlignment="Center">
                         <TextBlock Text="Keduanya" FontSize="14" FontWeight="SemiBold" Foreground="{StaticResource Slate900}" />
-                        <TextBlock Text="2 request per PDF, paling lengkap" FontSize="12" Foreground="{StaticResource Slate500}"
+                        <TextBlock Text="Dua permintaan per file, hasil paling lengkap" FontSize="12" Foreground="{StaticResource Slate500}"
                                    TextWrapping="Wrap" LineHeight="17" />
                       </StackPanel>
                     </RadioButton>
                   </Border>
                 </Grid>
 
-                <Expander Header="Opsi lanjutan (DPI &amp; Concurrency)" IsExpanded="False" IsEnabled="{Binding IsNotRunning}">
+                <Expander Header="Opsi Lanjutan (DPI dan Concurrency)" IsExpanded="False" IsEnabled="{Binding IsNotRunning}">
                   <Border Classes="soft" Margin="0,10,0,0">
                     <StackPanel Spacing="12">
                       <StackPanel Orientation="Horizontal" Spacing="24">
@@ -199,7 +199,7 @@
                         </StackPanel>
                       </StackPanel>
                       <TextBlock Classes="caption" TextWrapping="Wrap"
-                                 Text="Default: DPI 120 dan Concurrency 12. Rentang: DPI 50–300, Concurrency 1–16." />
+                                 Text="Nilai bawaan: DPI 120 dan Concurrency 12. Rentang: DPI 50–300, Concurrency 1–16." />
                     </StackPanel>
                   </Border>
                 </Expander>
@@ -215,7 +215,7 @@
                   </Border>
                   <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="4">
                     <TextBlock Text="Mulai OCR" Classes="h2" />
-                    <TextBlock Classes="muted" Text="Progres dan ringkasan hasil muncul di sini." TextWrapping="Wrap" />
+                    <TextBlock Classes="muted" Text="Progres dan ringkasan hasil akan ditampilkan di sini." TextWrapping="Wrap" />
                   </StackPanel>
                 </Grid>
 
@@ -226,7 +226,7 @@
                 </StackPanel>
 
                 <TextBlock Classes="caption" TextWrapping="Wrap"
-                           Text="Dengan mulai, PDF diunggah ke GPU cloud provider terpilih. Auto-stop wajib: box langsung dihapus otomatis setelah selesai, error, dibatalkan, atau aplikasi ditutup." />
+                           Text="Saat proses dimulai, PDF dan gambar akan diunggah ke GPU cloud pada provider yang dipilih. Auto-stop wajib: box langsung dihapus secara otomatis setelah selesai, mengalami kesalahan, dibatalkan, atau aplikasi ditutup." />
 
                 <ProgressBar Minimum="0" Maximum="100" Value="{Binding ProgressPercent}" />
                 <TextBlock Text="{Binding ProgressText}" FontSize="13" FontWeight="SemiBold" Foreground="{StaticResource Slate900}" />
@@ -262,8 +262,8 @@
                                HorizontalAlignment="Center" VerticalAlignment="Center" />
                   </Border>
                   <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="4">
-                    <TextBlock Text="Pilih Provider &amp; Kredensial" Classes="h2" />
-                    <TextBlock Classes="muted" Text="API key disimpan lokal; dipakai hanya untuk provider terpilih." TextWrapping="Wrap" />
+                    <TextBlock Text="Pilih Provider dan Kredensial" Classes="h2" />
+                    <TextBlock Classes="muted" Text="API key disimpan secara lokal dan hanya digunakan untuk provider yang dipilih." TextWrapping="Wrap" />
                   </StackPanel>
                 </Grid>
 
@@ -272,14 +272,14 @@
                           Command="{Binding SelectSaladCommand}" IsEnabled="{Binding IsNotRunning}">
                     <StackPanel Spacing="5">
                       <TextBlock Text="SaladCloud" FontSize="14" FontWeight="SemiBold" Foreground="{StaticResource Slate900}" />
-                      <TextBlock Text="Container Group · dihapus otomatis setelah batch" Classes="caption" TextWrapping="Wrap" />
+                      <TextBlock Text="Container Group · dihapus otomatis setelah proses selesai" Classes="caption" TextWrapping="Wrap" />
                     </StackPanel>
                   </Button>
                   <Button Grid.Column="1" Classes="provider-card" Classes.selected="{Binding IsRunPodSelected}"
                           Command="{Binding SelectRunPodCommand}" IsEnabled="{Binding IsNotRunning}">
                     <StackPanel Spacing="5">
                       <TextBlock Text="RunPod" FontSize="14" FontWeight="SemiBold" Foreground="{StaticResource Slate900}" />
-                      <TextBlock Text="Pod · dihapus otomatis setelah batch" Classes="caption" TextWrapping="Wrap" />
+                      <TextBlock Text="Pod · dihapus otomatis setelah proses selesai" Classes="caption" TextWrapping="Wrap" />
                     </StackPanel>
                   </Button>
                 </Grid>
@@ -288,26 +288,26 @@
                 <StackPanel IsVisible="{Binding IsSaladSelected}" Spacing="12">
                   <Grid ColumnDefinitions="*,*,*" ColumnSpacing="12">
                     <StackPanel>
-                      <TextBlock Classes="label" Text="SaladCloud API Key" />
+                      <TextBlock Classes="label" Text="API Key SaladCloud" />
                       <TextBox Text="{Binding SaladApiKey, Mode=TwoWay}" PasswordChar="●" IsEnabled="{Binding IsNotRunning}" PlaceholderText="API key SaladCloud" />
                     </StackPanel>
                     <StackPanel Grid.Column="1">
-                      <TextBlock Classes="label" Text="Organization" />
-                      <TextBox Text="{Binding SaladOrganization, Mode=TwoWay}" IsEnabled="{Binding IsNotRunning}" PlaceholderText="nama-org" />
+                      <TextBlock Classes="label" Text="Organisasi" />
+                      <TextBox Text="{Binding SaladOrganization, Mode=TwoWay}" IsEnabled="{Binding IsNotRunning}" PlaceholderText="nama-organisasi" />
                     </StackPanel>
                     <StackPanel Grid.Column="2">
-                      <TextBlock Classes="label" Text="Project" />
+                      <TextBlock Classes="label" Text="Proyek" />
                       <TextBox Text="{Binding SaladProject, Mode=TwoWay}" IsEnabled="{Binding IsNotRunning}" PlaceholderText="default" />
                     </StackPanel>
                   </Grid>
-                  <Expander Header="Opsi opsional SaladCloud (country codes &amp; priority)" IsExpanded="False" IsEnabled="{Binding IsNotRunning}">
+                  <Expander Header="Opsi tambahan SaladCloud (country codes &amp; priority)" IsExpanded="False" IsEnabled="{Binding IsNotRunning}">
                     <Grid ColumnDefinitions="2*,*" ColumnSpacing="12" Margin="0,10,0,0">
                       <StackPanel>
-                        <TextBlock Classes="label" Text="Country codes (ISO-2, pisah koma/spasi)" />
+                        <TextBlock Classes="label" Text="Kode negara (ISO-2, pisahkan dengan koma atau spasi)" />
                         <TextBox Text="{Binding SaladCountryCodes, Mode=TwoWay}" IsEnabled="{Binding IsNotRunning}" />
                       </StackPanel>
                       <StackPanel Grid.Column="1">
-                        <TextBlock Classes="label" Text="Priority" />
+                        <TextBlock Classes="label" Text="Prioritas" />
                         <ComboBox ItemsSource="{Binding Priorities}" SelectedItem="{Binding SaladPriority, Mode=TwoWay}"
                                   IsEnabled="{Binding IsNotRunning}" HorizontalAlignment="Stretch" />
                       </StackPanel>
@@ -318,20 +318,20 @@
                 <!-- RunPod credentials -->
                 <StackPanel IsVisible="{Binding IsRunPodSelected}" Spacing="10">
                   <StackPanel>
-                    <TextBlock Classes="label" Text="RunPod API Key" />
+                    <TextBlock Classes="label" Text="API Key RunPod" />
                     <TextBox Text="{Binding RunPodApiKey, Mode=TwoWay}" PasswordChar="●" IsEnabled="{Binding IsNotRunning}" PlaceholderText="API key RunPod" />
                   </StackPanel>
                   <Border Classes="warn">
                     <TextBlock TextWrapping="Wrap" Foreground="{StaticResource Warning}" FontSize="12"
-                               Text="RunPod menagih sejak pod dibuat (termasuk unduh image). Pod tetap dihapus otomatis setelah batch, tetapi biaya provisioning tetap terhitung." />
+                               Text="RunPod mulai menagih sejak pod dibuat (termasuk pengunduhan image). Pod tetap dihapus otomatis setelah proses selesai, tetapi biaya provisioning tetap terhitung." />
                   </Border>
                 </StackPanel>
 
                 <Border Classes="soft">
                   <StackPanel Spacing="10">
                     <StackPanel Orientation="Horizontal" Spacing="12">
-                      <Button Content="Tes koneksi" Command="{Binding TestConnectionCommand}" />
-                      <TextBlock Text="Cek API key dan konfigurasi provider sebelum mulai." Classes="caption" VerticalAlignment="Center" />
+                      <Button Content="Tes Koneksi" Command="{Binding TestConnectionCommand}" />
+                      <TextBlock Text="Periksa API key dan konfigurasi provider sebelum memulai." Classes="caption" VerticalAlignment="Center" />
                       <TextBlock Text="Menguji koneksi…" Classes="caption" VerticalAlignment="Center" IsVisible="{Binding IsTestingConnection}" />
                     </StackPanel>
                     <Border Classes="success" IsVisible="{Binding HasConnectionTestSuccess}">
@@ -354,8 +354,8 @@
                                HorizontalAlignment="Center" VerticalAlignment="Center" />
                   </Border>
                   <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="4">
-                    <TextBlock Text="Pilih Device GPU" Classes="h2" />
-                    <TextBlock Classes="muted" Text="Pilih Standar atau Cepat — atau pilih manual GPU di bawah." TextWrapping="Wrap" />
+                    <TextBlock Text="Pilih Perangkat GPU" Classes="h2" />
+                    <TextBlock Classes="muted" Text="Pilih Standar atau Cepat, atau pilih GPU secara manual di bawah." TextWrapping="Wrap" />
                   </StackPanel>
                   <Button Grid.Column="2" Classes="secondary" Content="{Binding PricingRefreshLabel}"
                           Command="{Binding RefreshPricingCommand}" VerticalAlignment="Center"
@@ -368,7 +368,7 @@
                     <StackPanel Spacing="4">
                       <TextBlock Text="Standar" FontSize="15" FontWeight="Bold" Foreground="{StaticResource Slate900}" />
                       <TextBlock Text="{Binding StandarPresetSubtitle}" FontSize="12" FontWeight="SemiBold" Foreground="{StaticResource Slate700}" TextWrapping="Wrap" />
-                      <TextBlock Text="Tarif per jam lebih rendah · cocok untuk sedikit dokumen" Classes="caption" TextWrapping="Wrap" />
+                      <TextBlock Text="Tarif per jam lebih rendah · sesuai untuk jumlah dokumen sedikit" Classes="caption" TextWrapping="Wrap" />
                     </StackPanel>
                   </Button>
                   <Button Grid.Column="1" Classes="presetCard" Classes.selected="{Binding IsCepatPresetSelected}"
@@ -376,11 +376,11 @@
                     <StackPanel Spacing="4">
                       <TextBlock Text="Cepat" FontSize="15" FontWeight="Bold" Foreground="{StaticResource Slate900}" />
                       <TextBlock Text="{Binding CepatPresetSubtitle}" FontSize="12" FontWeight="SemiBold" Foreground="{StaticResource Slate700}" TextWrapping="Wrap" />
-                      <TextBlock Text="Lebih cepat · rekomendasi untuk batch besar" Classes="caption" TextWrapping="Wrap" />
+                      <TextBlock Text="Lebih cepat · direkomendasikan untuk jumlah dokumen banyak" Classes="caption" TextWrapping="Wrap" />
                     </StackPanel>
                   </Button>
                 </Grid>
-                <TextBlock Classes="caption" Text="Mode manual: pilihan GPU di bawah dipakai apa adanya." />
+                <TextBlock Classes="caption" Text="Mode manual: GPU yang dipilih di bawah akan digunakan sesuai pilihan." />
 
                 <ItemsControl ItemsSource="{Binding GpuFamilies}" Margin="0,10,0,0">
                   <ItemsControl.ItemTemplate>
@@ -457,11 +457,11 @@
                   </Border>
                   <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="4">
                     <TextBlock Text="Pilih Image TurboOCR" Classes="h2" />
-                    <TextBlock Classes="muted" Text="Tag image menentukan engine OCR yang dijalankan di box." TextWrapping="Wrap" />
+                    <TextBlock Classes="muted" Text="Tag image menentukan engine OCR yang dijalankan pada box." TextWrapping="Wrap" />
                   </StackPanel>
                 </Grid>
                 <Grid ColumnDefinitions="Auto,*" ColumnSpacing="14" Margin="0,6,0,0">
-                  <TextBlock Text="Repository" Classes="label" VerticalAlignment="Center" Margin="0" />
+                  <TextBlock Text="Repositori" Classes="label" VerticalAlignment="Center" Margin="0" />
                   <TextBlock Grid.Column="1" Text="kapteng/dtractor-turboocr" FontFamily="monospace" FontSize="13"
                              Foreground="{StaticResource Slate900}" VerticalAlignment="Center" />
                 </Grid>
@@ -477,7 +477,7 @@
                         </DataTemplate>
                       </ComboBox.ItemTemplate>
                     </ComboBox>
-                    <Button Content="Refresh daftar tag" Command="{Binding RefreshTagsCommand}" />
+                    <Button Content="Perbarui Daftar Tag" Command="{Binding RefreshTagsCommand}" />
                   </StackPanel>
                   <TextBlock Text="{Binding ImageTagStatus}" Classes="caption" TextWrapping="Wrap" />
                   <TextBlock Text="{Binding SelectedImageTagDetails}" Classes="caption" FontFamily="monospace"
@@ -485,7 +485,7 @@
                 </StackPanel>
 
                 <StackPanel Orientation="Horizontal" Spacing="8">
-                  <TextBlock Text="Image ref:" Classes="caption" VerticalAlignment="Center" />
+                  <TextBlock Text="Referensi image:" Classes="caption" VerticalAlignment="Center" />
                   <TextBlock Text="{Binding SelectedImageRef}" Classes="caption" FontFamily="monospace" VerticalAlignment="Center" TextWrapping="Wrap" />
                 </StackPanel>
 
@@ -494,7 +494,7 @@
                 </Border>
 
                 <TextBlock Classes="caption" TextWrapping="Wrap"
-                           Text="Tag direkomendasikan: v1.0.4. Daftar diambil dari Docker Hub publik; bila offline dipakai daftar bawaan." />
+                           Text="Tag yang direkomendasikan: v1.0.4. Daftar tag diambil dari Docker Hub publik; jika offline, aplikasi menggunakan daftar bawaan." />
               </StackPanel>
             </Border>
           </StackPanel>
@@ -505,40 +505,40 @@
               <StackPanel Spacing="10">
                 <TextBlock Text="Tentang Aplikasi" Classes="h2" />
                 <TextBlock TextWrapping="Wrap" Classes="muted"
-                           Text="Aplikasi desktop open source (MIT) untuk OCR batch PDF bertabel dengan GPU cloud. Pure OCR: bukan ekstraksi field/faktur dan bukan produk resmi TurboOCR." />
+                           Text="Aplikasi desktop sumber terbuka (lisensi MIT) untuk OCR batch dokumen PDF dan gambar bertabel menggunakan GPU cloud. Hanya melakukan OCR: bukan ekstraksi field/faktur dan bukan produk resmi TurboOCR." />
                 <TextBlock Classes="caption" Text="Versi 0.1.0 · .NET 10 · Avalonia 12.1.6 · CommunityToolkit.Mvvm 8.4.2" />
               </StackPanel>
             </Border>
 
             <Border Classes="card">
               <StackPanel Spacing="10">
-                <TextBlock Text="Kredit &amp; Atribusi" Classes="h2" />
+                <TextBlock Text="Kredit dan Atribusi" Classes="h2" />
                 <TextBlock TextWrapping="Wrap" Classes="muted"
-                           Text="OCR engine: TurboOCR upstream — https://github.com/aiptimizer/TurboOCR (MIT)." />
+                           Text="Mesin OCR: TurboOCR upstream — https://github.com/aiptimizer/TurboOCR (MIT)." />
                 <TextBlock TextWrapping="Wrap" Classes="muted"
-                           Text="Base image: ghcr.io/aiptimizer/turboocr:v3.5.6." />
+                           Text="Image dasar: ghcr.io/aiptimizer/turboocr:v3.5.6." />
                 <TextBlock TextWrapping="Wrap" Classes="muted"
                            Text="Image Docker: kapteng/dtractor-turboocr (tag dipilih di halaman Image)." />
                 <TextBlock TextWrapping="Wrap" Classes="caption"
-                           Text="Library: .NET 10, Avalonia 12.1.6, CommunityToolkit.Mvvm 8.4.2, xUnit. Daftar lengkap ada di THIRD_PARTY.md." />
+                           Text="Pustaka: .NET 10, Avalonia 12.1.6, CommunityToolkit.Mvvm 8.4.2, xUnit. Daftar lengkap tersedia di THIRD_PARTY.md." />
                 <Border Classes="soft">
                   <TextBlock TextWrapping="Wrap" FontSize="12" FontWeight="SemiBold" Foreground="{StaticResource Slate700}"
-                             Text="Not affiliated with the upstream TurboOCR project. TurboOCR Desktop bukan produk resmi TurboOCR." />
+                             Text="Tidak berafiliasi dengan proyek TurboOCR upstream. TurboOCR Desktop bukan produk resmi TurboOCR." />
                 </Border>
               </StackPanel>
             </Border>
 
             <Border Classes="card">
               <StackPanel Spacing="10">
-                <TextBlock Text="Privasi &amp; Auto-stop" Classes="h2" />
+                <TextBlock Text="Privasi dan Auto-stop" Classes="h2" />
                 <TextBlock TextWrapping="Wrap" Classes="muted"
-                           Text="PDF yang diproses diunggah ke GPU cloud provider terpilih (SaladCloud/RunPod). Anda bertanggung jawab atas data yang dikirim dan kepatuhan terhadap kebijakan data Anda." />
+                           Text="Dokumen PDF dan gambar yang diproses akan diunggah ke GPU cloud pada provider yang dipilih (SaladCloud/RunPod). Anda bertanggung jawab atas data yang dikirim dan kepatuhan terhadap kebijakan data Anda." />
                 <TextBlock TextWrapping="Wrap" Classes="muted"
-                           Text="API key provider disimpan lokal di turboocr.desktop.json dengan izin file ketat (0600 di Unix). Tidak ada telemetry." />
+                           Text="API key provider disimpan secara lokal di berkas turboocr.desktop.json dengan izin berkas ketat (0600 di Unix). Aplikasi tidak mengirim telemetri." />
                 <TextBlock TextWrapping="Wrap" Classes="muted"
-                           Text="Auto-stop wajib &amp; seragam: box (container group SaladCloud / pod RunPod) langsung dihapus di blok finally saat sukses, error, timeout, dibatalkan, atau saat aplikasi ditutup. Jika proses dibunuh paksa atau mesin mati mendadak, periksa dashboard provider." />
+                           Text="Auto-stop wajib dan seragam: box (container group SaladCloud atau pod RunPod) langsung dihapus di blok finally saat proses berhasil, gagal, melewati batas waktu, dibatalkan, atau ketika aplikasi ditutup. Jika proses dihentikan paksa atau mesin mati mendadak, periksa dashboard provider." />
                 <TextBlock TextWrapping="Wrap" Classes="caption"
-                           Text="Laporkan kerentanan secara privat lewat GitHub Security Advisories. Detail ada di SECURITY.md." />
+                           Text="Laporkan kerentanan secara privat melalui GitHub Security Advisories. Detail tersedia di SECURITY.md." />
               </StackPanel>
             </Border>
           </StackPanel>

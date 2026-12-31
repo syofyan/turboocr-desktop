@@ -151,7 +151,7 @@ public sealed class HttpTurboOcrClient : ITurboOcrClient
             {
                 // Timeout per-attempt: retry bila masih ada kesempatan.
                 if (attempt >= maxAttempts)
-                    throw new OcrBoxException(0, $"Permintaan OCR timeout setelah {_options.RequestTimeout.TotalSeconds:0} detik.");
+                    throw new OcrBoxException(0, $"Permintaan OCR melewati batas waktu setelah {_options.RequestTimeout.TotalSeconds:0} detik.");
                 await _delay(Backoff(attempt), ct).ConfigureAwait(false);
             }
             catch (HttpRequestException ex)

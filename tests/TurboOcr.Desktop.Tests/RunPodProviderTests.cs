@@ -185,7 +185,7 @@ public class RunPodProviderTests
 
         var ex = await Assert.ThrowsAsync<CloudProviderException>(() => provider.CreateWorkspaceAsync(Cred(), Spec()));
 
-        Assert.Contains("cleanup", ex.Message);
+        Assert.Contains("pembersihan", ex.Message);
         Assert.Contains("dashboard RunPod", ex.Message);
         Assert.DoesNotContain("rp-secret", ex.Message);
     }

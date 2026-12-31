@@ -65,10 +65,10 @@ public sealed class OcrJobService
     {
         if (request is null) throw new ArgumentNullException(nameof(request));
         if (request.Provider is null) throw new ArgumentException("Provider belum dipilih.", nameof(request));
-        if (request.ComputeOption is null) throw new ArgumentException("Opsi GPU belum dipilih.", nameof(request));
+        if (request.ComputeOption is null) throw new ArgumentException("GPU belum dipilih.", nameof(request));
         if (string.IsNullOrWhiteSpace(request.ImageRef)) throw new ArgumentException("Image TurboOCR belum dipilih.", nameof(request));
         if (string.IsNullOrWhiteSpace(request.InputDirectory)) throw new ArgumentException("Folder input belum dipilih.", nameof(request));
-        if (string.IsNullOrWhiteSpace(request.OutputDirectory)) throw new ArgumentException("Folder output belum dipilih.", nameof(request));
+        if (string.IsNullOrWhiteSpace(request.OutputDirectory)) throw new ArgumentException("Folder hasil belum dipilih.", nameof(request));
         if (request.Dpi < 50 || request.Dpi > 300)
             throw new ArgumentOutOfRangeException(nameof(request), "DPI harus di antara 50 dan 300.");
         if (request.Concurrency < 1 || request.Concurrency > 16)
@@ -99,7 +99,7 @@ public sealed class OcrJobService
             if (f.IsOversized)
             {
                 oversizedCount++;
-                results[i] = Failed(f, $"Melebihi batas ukuran file 50 MB ({f.SizeBytes / 1024.0 / 1024.0:0.0} MB).");
+                results[i] = Failed(f, $"Ukuran file melebihi batas 50 MB ({f.SizeBytes / 1024.0 / 1024.0:0.0} MB).");
                 continue;
             }
             estimates[i] = f.Kind == InputFileKind.Image
@@ -122,7 +122,7 @@ public sealed class OcrJobService
                 ProviderKey = request.Provider.Key,
                 ComputeOptionTitle = request.ComputeOption.Title,
                 PricePerHour = request.ComputeOption.PricePerHour,
-                FatalError = "Tidak ada file PDF/gambar yang bisa diproses: semua file melebihi batas 50 MB.",
+                FatalError = "Tidak ada file PDF atau gambar yang dapat diproses karena semua file melebihi batas 50 MB.",
             };
         }
 
@@ -338,7 +338,7 @@ public sealed class OcrJobService
             }
 
             var warning = tablePages == 0
-                ? "0 tabel terdeteksi — kemungkinan bukan dokumen bertabel atau OCR gagal mendeteksi tabel."
+                ? "0 tabel terdeteksi — dokumen mungkin bukan dokumen bertabel atau OCR gagal mendeteksi tabel."
                 : null;
             return new OcrFileResult
             {
@@ -384,7 +384,7 @@ public sealed class OcrJobService
         {
             ct.ThrowIfCancellationRequested();
             if (DateTimeOffset.UtcNow >= deadline)
-                throw new OcrJobException("Box tidak memberikan URL proxy dalam batas waktu.");
+                throw new OcrJobException("Box tidak memberikan URL proxy sampai batas waktu habis.");
             await _delay(request.PollInterval, ct).ConfigureAwait(false);
             var refreshed = await request.Provider.GetWorkspaceAsync(request.Credential, workspace.Id, ct).ConfigureAwait(false);
             url = refreshed?.ProxyBaseUrl ?? "";
@@ -430,7 +430,7 @@ public sealed class OcrJobService
             }
         }
 
-        return $"GAGAL menghapus box {workspaceId} setelah 3 percobaan: {last?.Message}. Hapus manual di dashboard provider!";
+        return $"GAGAL menghapus box {workspaceId} setelah 3 percobaan: {last?.Message}. Silakan hapus secara manual melalui dashboard provider.";
     }
 
     static async Task<int> EstimatePagesAsync(string path, CancellationToken ct)

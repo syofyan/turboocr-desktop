@@ -60,7 +60,7 @@ public static class CountryCodeList
         {
             var code = token.Trim().ToUpperInvariant();
             if (code.Length != 2 || !char.IsAsciiLetter(code[0]) || !char.IsAsciiLetter(code[1]))
-                return (Array.Empty<string>(), $"Kode negara tidak valid: '{token}' (pakai 2 huruf ISO, mis. US, JP)");
+                return (Array.Empty<string>(), $"Kode negara tidak valid: '{token}' (gunakan 2 huruf ISO, misalnya US, JP).");
             if (seen.Add(code)) codes.Add(code);
         }
         return (codes, null);

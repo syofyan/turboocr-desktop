@@ -402,7 +402,7 @@ public class MainViewModelTests : IDisposable
 
         await vm.StartOcrCommand.ExecuteAsync(null);
 
-        Assert.Contains("Organization", vm.ErrorMessage);
+        Assert.Contains("Organisasi", vm.ErrorMessage);
         Assert.Equal(0, salad.CreateCalls);
     }
 

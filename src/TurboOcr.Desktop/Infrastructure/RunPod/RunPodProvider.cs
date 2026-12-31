@@ -149,7 +149,7 @@ public sealed class RunPodProvider : ICloudProvider
     {
         EnsureApiKey(credential);
         if (!GpuIds.TryGetValue(spec.ComputeOptionKey, out var gpuId))
-            throw new CloudProviderException(0, $"Opsi compute tidak dikenal untuk RunPod: {spec.ComputeOptionKey}");
+            throw new CloudProviderException(0, $"Pilihan GPU tidak dikenali untuk RunPod: {spec.ComputeOptionKey}");
         if (string.IsNullOrWhiteSpace(spec.Image))
             throw new CloudProviderException(0, "Image TurboOCR belum dipilih.");
 
@@ -192,7 +192,7 @@ public sealed class RunPodProvider : ICloudProvider
             if (cleanupError is null)
                 throw;
 
-            var message = $"{ex.Message} (cleanup pod '{spec.Name}' gagal: {cleanupError.Message}; cek dashboard RunPod)";
+            var message = $"{ex.Message} (pembersihan pod '{spec.Name}' gagal: {cleanupError.Message}; periksa dashboard RunPod)";
             if (ex is OperationCanceledException oce)
                 throw new OperationCanceledException(message, oce, oce.CancellationToken);
             throw new CloudProviderException(0, message);
@@ -208,7 +208,7 @@ public sealed class RunPodProvider : ICloudProvider
             using var listResp = await _http.SendAsync(listReq, timeoutCts.Token).ConfigureAwait(false);
             if (!listResp.IsSuccessStatusCode)
                 return new CloudProviderException((int)listResp.StatusCode,
-                    $"RunPod HTTP {(int)listResp.StatusCode}: gagal mengambil daftar pod untuk cleanup.");
+                    $"RunPod HTTP {(int)listResp.StatusCode}: gagal mengambil daftar pod untuk pembersihan.");
             var text = await listResp.Content.ReadAsStringAsync(timeoutCts.Token).ConfigureAwait(false);
             using var doc = JsonDocument.Parse(text);
             if (!doc.RootElement.TryGetProperty("pods", out var pods) || pods.ValueKind != JsonValueKind.Array)
@@ -219,12 +219,12 @@ public sealed class RunPodProvider : ICloudProvider
                 if (!string.Equals(Str(pod, "name"), podName, StringComparison.Ordinal)) continue;
                 var id = Str(pod, "id");
                 if (string.IsNullOrWhiteSpace(id))
-                    return new CloudProviderException(0, $"Pod '{podName}' ditemukan tanpa id; tidak bisa cleanup.");
+                    return new CloudProviderException(0, $"Pod '{podName}' ditemukan tanpa ID sehingga tidak dapat dibersihkan.");
                 using var delReq = NewRequest(HttpMethod.Delete, $"/v2/pods/{Uri.EscapeDataString(id)}", apiKey);
                 using var delResp = await _http.SendAsync(delReq, timeoutCts.Token).ConfigureAwait(false);
                 if (!delResp.IsSuccessStatusCode && delResp.StatusCode != HttpStatusCode.NotFound)
                     return new CloudProviderException((int)delResp.StatusCode,
-                        $"RunPod HTTP {(int)delResp.StatusCode}: gagal menghapus pod {id} saat cleanup.");
+                        $"RunPod HTTP {(int)delResp.StatusCode}: gagal menghapus pod {id} saat pembersihan.");
                 return null;
             }
             return null;
@@ -337,7 +337,7 @@ public sealed class RunPodProvider : ICloudProvider
     static void EnsureApiKey(ProviderCredential credential)
     {
         if (credential == null || string.IsNullOrWhiteSpace(credential.ApiKey))
-            throw new CloudProviderException(0, "RunPod API key belum diisi.");
+            throw new CloudProviderException(0, "API key RunPod belum diisi.");
     }
 
     static string Str(JsonElement obj, string name) =>

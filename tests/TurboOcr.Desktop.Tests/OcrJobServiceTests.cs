@@ -639,7 +639,7 @@ public class OcrJobServiceTests : IDisposable
         Assert.Empty(provider.Stopped); // seragam: langsung delete, bukan fallback stop
         Assert.NotNull(summary.CleanupWarning);
         Assert.Contains("GAGAL menghapus box", summary.CleanupWarning);
-        Assert.Contains("Hapus manual", summary.CleanupWarning);
+        Assert.Contains("hapus secara manual", summary.CleanupWarning);
         Assert.True(summary.SucceededFiles == 1);
     }
 

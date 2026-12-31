@@ -183,7 +183,7 @@ public sealed partial class MainViewModel : ObservableObject
     [ObservableProperty] private bool _hasConnectionTestSuccess;
 
     const string DefaultPricingNote =
-        "Harga adalah estimasi statis. Klik Perbarui Harga & Stok untuk mengambil harga & ketersediaan live dari provider.";
+        "Harga yang ditampilkan merupakan estimasi statis. Pilih Perbarui Harga dan Stok untuk mengambil harga dan ketersediaan terbaru dari provider.";
 
     [ObservableProperty] private bool _isRefreshingPricing;
     [ObservableProperty] private string _pricingStatusMessage = DefaultPricingNote;
@@ -259,7 +259,7 @@ public sealed partial class MainViewModel : ObservableObject
 
         PopulateComputeOptions();
         ApplyTagCatalog(new ImageTagCatalog { Tags = ImageCatalog.FallbackTags }, fromRefresh: false);
-        ImageTagStatus = "Daftar tag bawaan. Klik Refresh untuk mengambil daftar terbaru dari Docker Hub.";
+        ImageTagStatus = "Daftar tag bawaan. Pilih Perbarui Daftar Tag untuk mengambil daftar terbaru dari Docker Hub.";
     }
 
     public bool IsSaladSelected => string.Equals(SelectedProvider?.Provider.Key, "salad", StringComparison.OrdinalIgnoreCase);
@@ -273,18 +273,18 @@ public sealed partial class MainViewModel : ObservableObject
 
     public string CurrentPageTitle => CurrentPage switch
     {
-        AppPage.Provider => "Provider & GPU",
+        AppPage.Provider => "Provider dan GPU",
         AppPage.Image => "Image TurboOCR",
-        AppPage.About => "Tentang & Kredit",
+        AppPage.About => "Tentang dan Kredit",
         _ => "Ekstraksi",
     };
 
     public string CurrentPageSubtitle => CurrentPage switch
     {
-        AppPage.Provider => "Pilih provider cloud, isi kredensial, dan tentukan GPU yang dipakai.",
-        AppPage.Image => "Pilih versi image TurboOCR yang akan dijalankan di box.",
-        AppPage.About => "Kredit, privasi, auto-stop, dan lisensi aplikasi.",
-        _ => "Pilih folder, tentukan format hasil, lalu mulai OCR.",
+        AppPage.Provider => "Pilih provider cloud, isi kredensial, dan tentukan GPU yang akan digunakan.",
+        AppPage.Image => "Pilih versi image TurboOCR yang akan dijalankan pada box.",
+        AppPage.About => "Informasi kredit, privasi, auto-stop, dan lisensi aplikasi.",
+        _ => "Pilih folder, tentukan format hasil, lalu mulai pemrosesan OCR.",
     };
 
     public string SelectedImageTagDetails
@@ -303,7 +303,7 @@ public sealed partial class MainViewModel : ObservableObject
 
     public bool HasSelectedImageTagDetails => !string.IsNullOrWhiteSpace(SelectedImageTagDetails);
 
-    public string PricingRefreshLabel => IsRefreshingPricing ? "Memuat…" : "Perbarui Harga & Stok";
+    public string PricingRefreshLabel => IsRefreshingPricing ? "Memuat…" : "Perbarui Harga dan Stok";
 
     public IBrush PricingStatusBrush =>
         PricingStatusIsError ? UiPalette.Danger : _hasLiveQuotes ? UiPalette.Success : UiPalette.Slate500;
@@ -480,7 +480,7 @@ public sealed partial class MainViewModel : ObservableObject
 
         IsRefreshingPricing = true;
         PricingStatusIsError = false;
-        PricingStatusMessage = $"Mengambil harga & stok live dari {provider.DisplayName}…";
+        PricingStatusMessage = $"Mengambil harga dan stok terbaru dari {provider.DisplayName}…";
         try
         {
             var quotes = await provider.GetLivePricingAsync(credential).ConfigureAwait(true);
@@ -500,8 +500,8 @@ public sealed partial class MainViewModel : ObservableObject
             _hasLiveQuotes = updated > 0;
             PricingStatusIsError = false;
             PricingStatusMessage = updated > 0
-                ? $"Harga & stok live diperbarui dari {provider.DisplayName} ({updated} GPU) pukul {DateTime.Now:HH:mm}."
-                : $"Tidak ada data harga live dari {provider.DisplayName}; memakai estimasi statis.";
+                ? $"Harga dan stok berhasil diperbarui dari {provider.DisplayName} ({updated} GPU) pada pukul {DateTime.Now:HH:mm}."
+                : $"Data harga terbaru tidak tersedia dari {provider.DisplayName}; menggunakan estimasi statis.";
             OnPropertyChanged(nameof(PricingStatusBrush));
             OnPropertyChanged(nameof(StandarPresetSubtitle));
             OnPropertyChanged(nameof(CepatPresetSubtitle));
@@ -509,7 +509,7 @@ public sealed partial class MainViewModel : ObservableObject
         catch (Exception ex)
         {
             PricingStatusIsError = true;
-            PricingStatusMessage = $"Gagal memperbarui harga & stok: {ex.Message}";
+            PricingStatusMessage = $"Gagal memperbarui harga dan stok: {ex.Message}";
         }
         finally
         {
@@ -591,7 +591,7 @@ public sealed partial class MainViewModel : ObservableObject
         try
         {
             await provider.ValidateCredentialsAsync(credential).ConfigureAwait(true);
-            ConnectionTestMessage = $"Koneksi {provider.DisplayName} berhasil. Kredensial valid.";
+            ConnectionTestMessage = $"Koneksi ke {provider.DisplayName} berhasil. Kredensial valid.";
             HasConnectionTestSuccess = true;
         }
         catch (Exception ex)
@@ -631,7 +631,7 @@ public sealed partial class MainViewModel : ObservableObject
                 {
                     FamilyKey = familyKey,
                     Title = title,
-                    Subtitle = $"engine {badge} · TensorRT baked di image",
+                    Subtitle = $"Arsitektur {badge} · TensorRT terpasang di dalam image",
                     Options = group.Select(o => new GpuOptionItem(o, SelectGpuOption)).ToList(),
                 });
             }
@@ -671,8 +671,8 @@ public sealed partial class MainViewModel : ObservableObject
         if (fromRefresh)
         {
             ImageTagStatus = catalog.UsedFallback
-                ? $"Gagal memperbarui daftar tag: {catalog.Error}. Memakai daftar bawaan."
-                : $"Daftar tag diperbarui dari Docker Hub ({ImageTags.Count} tag).";
+                ? $"Gagal memperbarui daftar tag: {catalog.Error}. Menggunakan daftar bawaan."
+                : $"Daftar tag berhasil diperbarui dari Docker Hub ({ImageTags.Count} tag).";
         }
     }
 
@@ -712,7 +712,7 @@ public sealed partial class MainViewModel : ObservableObject
     [RelayCommand]
     async Task BrowseInputAsync()
     {
-        var picked = await _folderPicker.PickFolderAsync("Pilih folder PDF", InputDirectory).ConfigureAwait(true);
+        var picked = await _folderPicker.PickFolderAsync("Pilih folder input", InputDirectory).ConfigureAwait(true);
         if (!string.IsNullOrWhiteSpace(picked))
             InputDirectory = picked;
     }
@@ -764,23 +764,23 @@ public sealed partial class MainViewModel : ObservableObject
         }
         if (!int.TryParse(DpiText?.Trim(), NumberStyles.Integer, CultureInfo.InvariantCulture, out var dpi) || dpi < 50 || dpi > 300)
         {
-            SetError("DPI harus berupa angka 50–300.");
+            SetError("DPI harus berupa angka antara 50 dan 300.");
             return;
         }
         if (!int.TryParse(ConcurrencyText?.Trim(), NumberStyles.Integer, CultureInfo.InvariantCulture, out var concurrency) || concurrency < 1 || concurrency > 16)
         {
-            SetError("Concurrency harus berupa angka 1–16.");
+            SetError("Concurrency harus berupa angka antara 1 dan 16.");
             return;
         }
         if (SelectedComputeOption is null)
         {
-            SetError("Opsi GPU belum dipilih.");
+            SetError("GPU belum dipilih.");
             return;
         }
         var gpuItem = FindGpuItem(SelectedComputeOption.Key);
         if (gpuItem is { CanSelect: false })
         {
-            SetError("GPU yang dipilih sedang tidak tersedia (stok habis). Pilih GPU lain terlebih dahulu.");
+            SetError("GPU yang dipilih sedang tidak tersedia (stok habis). Silakan pilih GPU lain terlebih dahulu.");
             return;
         }
 
@@ -895,15 +895,15 @@ public sealed partial class MainViewModel : ObservableObject
             $"({summary.ComputeOptionTitle}, ${summary.PricePerHour.ToString("0.00", CultureInfo.InvariantCulture)}/jam)";
 
         if (!string.IsNullOrWhiteSpace(summary.CleanupWarning))
-            Warnings.Add("Hapus otomatis: " + summary.CleanupWarning);
+            Warnings.Add("Penghapusan otomatis: " + summary.CleanupWarning);
         if (summary.Cancelled)
         {
-            PhaseText = "Dibatalkan — box dihapus otomatis.";
+            PhaseText = "Dibatalkan — box telah dihapus secara otomatis.";
             Warnings.Add("Proses dibatalkan; hasil parsial tetap disimpan.");
         }
         else if (string.IsNullOrWhiteSpace(summary.FatalError))
         {
-            PhaseText = "Selesai — box dihapus otomatis.";
+            PhaseText = "Selesai — box telah dihapus secara otomatis.";
         }
         else
         {
@@ -915,7 +915,7 @@ public sealed partial class MainViewModel : ObservableObject
             if (!file.Success)
                 Warnings.Add($"Gagal: {file.RelativePath} — {file.Error}");
             else if (file.TablePages == 0)
-                Warnings.Add($"0 tabel: {file.RelativePath} — kemungkinan bukan dokumen bertabel atau OCR gagal mendeteksi.");
+                Warnings.Add($"0 tabel: {file.RelativePath} — dokumen mungkin bukan dokumen bertabel atau OCR gagal mendeteksi tabel.");
         }
         HasWarnings = Warnings.Count > 0;
     }
@@ -926,9 +926,9 @@ public sealed partial class MainViewModel : ObservableObject
         error = "";
         if (provider.Key.Equals("salad", StringComparison.OrdinalIgnoreCase))
         {
-            if (string.IsNullOrWhiteSpace(SaladApiKey)) { error = "SaladCloud API key belum diisi."; return false; }
-            if (string.IsNullOrWhiteSpace(SaladOrganization)) { error = "Organization Name SaladCloud belum diisi."; return false; }
-            if (string.IsNullOrWhiteSpace(SaladProject)) { error = "Project Name SaladCloud belum diisi."; return false; }
+            if (string.IsNullOrWhiteSpace(SaladApiKey)) { error = "API key SaladCloud belum diisi."; return false; }
+            if (string.IsNullOrWhiteSpace(SaladOrganization)) { error = "Organisasi SaladCloud belum diisi."; return false; }
+            if (string.IsNullOrWhiteSpace(SaladProject)) { error = "Proyek SaladCloud belum diisi."; return false; }
             var (codes, codeError) = CountryCodeList.Parse(SaladCountryCodes);
             if (codeError != null) { error = codeError; return false; }
             credential = new ProviderCredential
@@ -943,11 +943,11 @@ public sealed partial class MainViewModel : ObservableObject
         }
         if (provider.Key.Equals("runpod", StringComparison.OrdinalIgnoreCase))
         {
-            if (string.IsNullOrWhiteSpace(RunPodApiKey)) { error = "RunPod API key belum diisi."; return false; }
+            if (string.IsNullOrWhiteSpace(RunPodApiKey)) { error = "API key RunPod belum diisi."; return false; }
             credential = new ProviderCredential { ApiKey = RunPodApiKey.Trim() };
             return true;
         }
-        error = $"Provider tidak dikenal: {provider.Key}";
+        error = $"Provider tidak dikenali: {provider.Key}";
         return false;
     }
 

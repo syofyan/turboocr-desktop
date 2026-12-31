@@ -173,7 +173,7 @@ public sealed class SaladCloudProvider : ICloudProvider
     {
         EnsureCredential(credential);
         if (!GpuClassNames.TryGetValue(spec.ComputeOptionKey, out var className))
-            throw new CloudProviderException(0, $"Opsi compute tidak dikenal untuk SaladCloud: {spec.ComputeOptionKey}");
+            throw new CloudProviderException(0, $"Pilihan GPU tidak dikenali untuk SaladCloud: {spec.ComputeOptionKey}");
         var option = Options.FirstOrDefault(o => string.Equals(o.Key, spec.ComputeOptionKey, StringComparison.OrdinalIgnoreCase));
         if (string.IsNullOrWhiteSpace(spec.Image))
             throw new CloudProviderException(0, "Image TurboOCR belum dipilih.");
@@ -184,7 +184,7 @@ public sealed class SaladCloudProvider : ICloudProvider
         {
             catalog = await GetCatalogAsync(credential, forceRefresh: true, ct).ConfigureAwait(false);
             if (!catalog.ByName.TryGetValue(className, out classInfo))
-                throw new CloudProviderException(0, $"GPU class SaladCloud tidak ditemukan di katalog: {className}");
+                throw new CloudProviderException(0, $"Kelas GPU SaladCloud tidak ditemukan di katalog: {className}");
         }
 
         var countries = NormalizeCountries(credential.CountryCodes);
@@ -272,7 +272,7 @@ public sealed class SaladCloudProvider : ICloudProvider
                 else if (settleStatus != WorkspaceStatus.Running)
                 {
                     throw new CloudProviderException(0,
-                        $"Container group {actualName} tidak siap di-start (status {settleStatus}).");
+                        $"Container group {actualName} tidak siap untuk dijalankan (status {settleStatus}).");
                 }
 
                 if (string.IsNullOrEmpty(workspace.ProxyBaseUrl))
@@ -526,11 +526,11 @@ public sealed class SaladCloudProvider : ICloudProvider
     static void EnsureCredential(ProviderCredential credential)
     {
         if (credential == null || string.IsNullOrWhiteSpace(credential.ApiKey))
-            throw new CloudProviderException(0, "SaladCloud API key belum diisi.");
+            throw new CloudProviderException(0, "API key SaladCloud belum diisi.");
         if (string.IsNullOrWhiteSpace(credential.Organization))
-            throw new CloudProviderException(0, "Organization Name SaladCloud belum diisi.");
+            throw new CloudProviderException(0, "Organisasi SaladCloud belum diisi.");
         if (string.IsNullOrWhiteSpace(credential.Project))
-            throw new CloudProviderException(0, "Project Name SaladCloud belum diisi.");
+            throw new CloudProviderException(0, "Proyek SaladCloud belum diisi.");
     }
 
     static string OrgPath(ProviderCredential credential, string suffix) =>
