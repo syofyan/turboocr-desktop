@@ -323,6 +323,41 @@ public class MainViewModelTests : IDisposable
     }
 
     [Fact]
+    public void SwitchingProvider_AutoRefreshesPriceListAndActiveGpuPrice()
+    {
+        var (vm, salad, runpod, _, _, _, _) = CreateVm();
+        vm.SaladApiKey = "salad-key";
+        vm.SaladOrganization = "my-org";
+        vm.SaladProject = "default";
+        vm.RunPodApiKey = "runpod-key";
+        runpod.PricingQuotes = new[]
+        {
+            new ComputePriceQuote { ComputeOptionKey = "sm120-5090", PricePerHour = 1.55, Availability = "HIGH", Available = true },
+        };
+
+        vm.SelectRunPodCommand.Execute(null);
+
+        Assert.Equal(0, salad.PricingCalls);
+        Assert.Equal(1, runpod.PricingCalls);
+        var rtx5090 = vm.GpuFamilies.SelectMany(f => f.Options).Single(o => o.Option.Key == "sm120-5090");
+        Assert.Equal("$1.55/jam", rtx5090.PriceText);
+        Assert.Equal("LIVE", rtx5090.PriceTagLabel);
+        Assert.Equal("$1.55/jam", vm.ActiveGpuPriceText);
+        Assert.Contains("diperbarui", vm.PricingStatusMessage);
+    }
+
+    [Fact]
+    public void RefreshPricingIfCredentialsAvailable_WithoutCredentials_DoesNotCallProvider()
+    {
+        var (vm, salad, _, _, _, _, _) = CreateVm();
+
+        vm.RefreshPricingIfCredentialsAvailable();
+
+        Assert.Equal(0, salad.PricingCalls);
+        Assert.False(vm.PricingStatusIsError);
+    }
+
+    [Fact]
     public async Task StartCommand_AutoRefreshesTagsAndUsesLatestImage()
     {
         AddPdf();

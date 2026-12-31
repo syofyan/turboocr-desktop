@@ -43,6 +43,8 @@ public partial class App : AvaloniaApplication
             desktop.MainWindow = window;
             // Ambil tag terbaru dari Docker Hub saat startup agar image terbaru otomatis terpilih.
             vm.RefreshTagsCommand.Execute(null);
+            // Jika kredensial provider sudah tersimpan, langsung ambil harga & stok live.
+            vm.RefreshPricingIfCredentialsAvailable();
         }
         base.OnFrameworkInitializationCompleted();
     }

@@ -223,7 +223,7 @@ public sealed partial class MainViewModel : ObservableObject
     [ObservableProperty] private string _pricingStatusMessage = DefaultPricingNote;
     [ObservableProperty] private bool _pricingStatusIsError;
     bool _hasLiveQuotes;
-    bool _pendingPricingRefresh;
+    CancellationTokenSource? _pricingCts;
 
     public ObservableCollection<ImageTagInfo> ImageTags { get; } = new();
     [ObservableProperty] private ImageTagInfo? _selectedImageTag;
@@ -471,6 +471,7 @@ public sealed partial class MainViewModel : ObservableObject
         PricingStatusMessage = DefaultPricingNote;
         OnPropertyChanged(nameof(PricingStatusBrush));
         PopulateComputeOptions();
+        RefreshPricingIfCredentialsAvailable();
     }
 
     partial void OnSelectedComputeOptionChanged(ComputeOption? value)
@@ -517,11 +518,6 @@ public sealed partial class MainViewModel : ObservableObject
     partial void OnSaladPriorityChanged(string value)
     {
         if (!IsSaladSelected || IsRunning || !HasSaladCredentials) return;
-        if (IsRefreshingPricing)
-        {
-            _pendingPricingRefresh = true;
-            return;
-        }
         _ = RefreshPricingAsync();
     }
 
@@ -529,6 +525,22 @@ public sealed partial class MainViewModel : ObservableObject
         !string.IsNullOrWhiteSpace(SaladApiKey) &&
         !string.IsNullOrWhiteSpace(SaladOrganization) &&
         !string.IsNullOrWhiteSpace(SaladProject);
+
+    bool HasRunPodCredential => !string.IsNullOrWhiteSpace(RunPodApiKey);
+
+    bool HasCredentialsFor(string providerKey) =>
+        providerKey.Equals("salad", StringComparison.OrdinalIgnoreCase)
+            ? HasSaladCredentials
+            : providerKey.Equals("runpod", StringComparison.OrdinalIgnoreCase) && HasRunPodCredential;
+
+    /// <summary>Refresh harga/stok otomatis saat startup atau ganti provider jika kredensial sudah lengkap.</summary>
+    public void RefreshPricingIfCredentialsAvailable()
+    {
+        if (IsRunning || IsRefreshingPricing) return;
+        var provider = SelectedProvider?.Provider;
+        if (provider != null && HasCredentialsFor(provider.Key))
+            _ = RefreshPricingAsync();
+    }
 
     partial void OnPricingStatusIsErrorChanged(bool value) => OnPropertyChanged(nameof(PricingStatusBrush));
 
@@ -558,12 +570,20 @@ public sealed partial class MainViewModel : ObservableObject
             return;
         }
 
+        var previous = _pricingCts;
+        var cts = new CancellationTokenSource();
+        _pricingCts = cts;
+        previous?.Cancel();
+
         IsRefreshingPricing = true;
         PricingStatusIsError = false;
         PricingStatusMessage = $"Mengambil harga dan stok terbaru dari {provider.DisplayName}…";
         try
         {
-            var quotes = await provider.GetLivePricingAsync(credential).ConfigureAwait(true);
+            var quotes = await provider.GetLivePricingAsync(credential, cts.Token).ConfigureAwait(true);
+            if (cts.IsCancellationRequested || !ReferenceEquals(SelectedProvider.Provider, provider))
+                return;
+
             var byKey = quotes
                 .Where(q => !string.IsNullOrWhiteSpace(q.ComputeOptionKey))
                 .GroupBy(q => q.ComputeOptionKey, StringComparer.OrdinalIgnoreCase)
@@ -587,20 +607,26 @@ public sealed partial class MainViewModel : ObservableObject
             OnPropertyChanged(nameof(CepatPresetSubtitle));
             OnPropertyChanged(nameof(ActiveGpuPriceText));
         }
+        catch (OperationCanceledException) when (cts.IsCancellationRequested)
+        {
+            // Dibatalkan karena ada refresh baru (ganti provider/prioritas).
+        }
         catch (Exception ex)
         {
-            PricingStatusIsError = true;
-            PricingStatusMessage = $"Gagal memperbarui harga dan stok: {ex.Message}";
+            if (!cts.IsCancellationRequested && ReferenceEquals(SelectedProvider.Provider, provider))
+            {
+                PricingStatusIsError = true;
+                PricingStatusMessage = $"Gagal memperbarui harga dan stok: {ex.Message}";
+            }
         }
         finally
         {
-            IsRefreshingPricing = false;
-            if (_pendingPricingRefresh)
+            if (ReferenceEquals(_pricingCts, cts))
             {
-                _pendingPricingRefresh = false;
-                if (IsSaladSelected && !IsRunning && HasSaladCredentials)
-                    _ = RefreshPricingAsync();
+                _pricingCts = null;
+                IsRefreshingPricing = false;
             }
+            cts.Dispose();
         }
     }
 
