@@ -195,10 +195,13 @@ public class MainViewModelTests : IDisposable
     }
 
     static (MainViewModel Vm, VmFakeProvider Salad, VmFakeProvider RunPod, VmFakeFactory Factory, VmFakePicker Picker, VmFakeTagService Tags, VmFakeStore Store) CreateVm(
-        AppSettings? settings = null, Action<VmFakeClient>? configureClient = null, IConfirmDialog? confirmDialog = null)
+        AppSettings? settings = null, Action<VmFakeClient>? configureClient = null, IConfirmDialog? confirmDialog = null,
+        ComputeOption[]? runpodOptions = null)
     {
         var salad = new VmFakeProvider("salad", "SaladCloud");
-        var runpod = new VmFakeProvider("runpod", "RunPod");
+        var runpod = runpodOptions is { Length: > 0 }
+            ? new VmFakeProvider("runpod", "RunPod", runpodOptions)
+            : new VmFakeProvider("runpod", "RunPod");
         var factory = new VmFakeFactory();
         configureClient?.Invoke(factory.Client);
         var picker = new VmFakePicker();
@@ -836,6 +839,41 @@ public class MainViewModelTests : IDisposable
         vm.SelectCepatCommand.Execute(null);
         Assert.Equal("sm120-5090", vm.SelectedComputeOption!.Key);
         Assert.True(vm.IsCepatPresetSelected);
+    }
+
+    [Fact]
+    public void Presets_OnRunPod_SelectPro4000AndPro4500()
+    {
+        var runpodOptions = new[]
+        {
+            new ComputeOption { Key = "sm120-pro4000", Title = "RTX PRO 4000 Blackwell", Subtitle = "24 GB VRAM", VramGb = 24, PricePerHour = 0.57, FamilyKey = "sm_120", FamilyTitle = "Blackwell · sm_120", DefaultConcurrency = 12 },
+            new ComputeOption { Key = "sm120-pro4500", Title = "RTX PRO 4500 Blackwell", Subtitle = "32 GB VRAM", VramGb = 32, PricePerHour = 0.72, FamilyKey = "sm_120", FamilyTitle = "Blackwell · sm_120", DefaultConcurrency = 12 },
+            new ComputeOption { Key = "sm120-5090", Title = "GeForce RTX 5090", Subtitle = "32 GB VRAM", VramGb = 32, PricePerHour = 1.39, FamilyKey = "sm_120", FamilyTitle = "Blackwell · sm_120", DefaultConcurrency = 12, IsRecommended = true },
+        };
+        var (vm, _, _, _, _, _, _) = CreateVm(runpodOptions: runpodOptions);
+        vm.SelectRunPodCommand.Execute(null);
+
+        Assert.Contains("$0.57/jam", vm.StandarPresetSubtitle);
+        Assert.Contains("RTX PRO 4000 Blackwell", vm.StandarPresetSubtitle);
+        Assert.Contains("$0.72/jam", vm.CepatPresetSubtitle);
+        Assert.Contains("RTX PRO 4500 Blackwell", vm.CepatPresetSubtitle);
+
+        vm.SelectStandarCommand.Execute(null);
+        Assert.Equal("sm120-pro4000", vm.SelectedComputeOption!.Key);
+        Assert.True(vm.IsStandarPresetSelected);
+        Assert.False(vm.IsCepatPresetSelected);
+
+        vm.SelectCepatCommand.Execute(null);
+        Assert.Equal("sm120-pro4500", vm.SelectedComputeOption!.Key);
+        Assert.True(vm.IsCepatPresetSelected);
+        Assert.False(vm.IsStandarPresetSelected);
+
+        // Kembali ke SaladCloud: preset kembali ke 4090 / 5090.
+        vm.SelectSaladCommand.Execute(null);
+        Assert.Contains("$0.25/jam", vm.StandarPresetSubtitle);
+        Assert.Contains("$0.37/jam", vm.CepatPresetSubtitle);
+        vm.SelectStandarCommand.Execute(null);
+        Assert.Equal("sm89-4090", vm.SelectedComputeOption!.Key);
     }
 
     [Fact]

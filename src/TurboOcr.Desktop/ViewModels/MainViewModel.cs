@@ -359,31 +359,28 @@ public sealed partial class MainViewModel : ObservableObject
     public IBrush PricingStatusBrush =>
         PricingStatusIsError ? UiPalette.Danger : _hasLiveQuotes ? UiPalette.Success : UiPalette.Slate500;
 
-    public bool IsStandarPresetSelected => string.Equals(SelectedComputeOption?.Key, "sm89-4090", StringComparison.OrdinalIgnoreCase);
-    public bool IsCepatPresetSelected => string.Equals(SelectedComputeOption?.Key, "sm120-5090", StringComparison.OrdinalIgnoreCase);
+    string StandarPresetKey => IsRunPodSelected ? "sm120-pro4000" : "sm89-4090";
+    string CepatPresetKey => IsRunPodSelected ? "sm120-pro4500" : "sm120-5090";
 
-    public string StandarPresetSubtitle
-    {
-        get
-        {
-            var item = FindGpuItem("sm89-4090");
-            var price = item?.PriceText
-                        ?? "$" + (ComputeOptions.FirstOrDefault(o => o.Key == "sm89-4090")?.PricePerHour ?? 0.25).ToString("0.00", CultureInfo.InvariantCulture) + "/jam";
-            var title = item?.Title ?? "RTX 4090";
-            return $"{price} · {title}";
-        }
-    }
+    public bool IsStandarPresetSelected => string.Equals(SelectedComputeOption?.Key, StandarPresetKey, StringComparison.OrdinalIgnoreCase);
+    public bool IsCepatPresetSelected => string.Equals(SelectedComputeOption?.Key, CepatPresetKey, StringComparison.OrdinalIgnoreCase);
 
-    public string CepatPresetSubtitle
+    public string StandarPresetSubtitle =>
+        PresetSubtitle(StandarPresetKey, IsRunPodSelected ? "RTX PRO 4000 Blackwell" : "RTX 4090",
+            IsRunPodSelected ? 0.57 : 0.25);
+
+    public string CepatPresetSubtitle =>
+        PresetSubtitle(CepatPresetKey, IsRunPodSelected ? "RTX PRO 4500 Blackwell" : "RTX 5090",
+            IsRunPodSelected ? 0.72 : 0.37);
+
+    string PresetSubtitle(string key, string fallbackTitle, double fallbackPrice)
     {
-        get
-        {
-            var item = FindGpuItem("sm120-5090");
-            var price = item?.PriceText
-                        ?? "$" + (ComputeOptions.FirstOrDefault(o => o.Key == "sm120-5090")?.PricePerHour ?? 0.37).ToString("0.00", CultureInfo.InvariantCulture) + "/jam";
-            var title = item?.Title ?? "RTX 5090";
-            return $"{price} · {title}";
-        }
+        var item = FindGpuItem(key);
+        var option = ComputeOptions.FirstOrDefault(o => o.Key.Equals(key, StringComparison.OrdinalIgnoreCase));
+        var price = item?.PriceText
+                    ?? "$" + (option?.PricePerHour ?? fallbackPrice).ToString("0.00", CultureInfo.InvariantCulture) + "/jam";
+        var title = item?.Title ?? option?.Title ?? fallbackTitle;
+        return $"{price} · {title}";
     }
 
     GpuOptionItem? FindGpuItem(string key) =>
@@ -526,10 +523,10 @@ public sealed partial class MainViewModel : ObservableObject
     partial void OnPricingStatusIsErrorChanged(bool value) => OnPropertyChanged(nameof(PricingStatusBrush));
 
     [RelayCommand]
-    void SelectStandar() => SelectComputeKey("sm89-4090");
+    void SelectStandar() => SelectComputeKey(StandarPresetKey);
 
     [RelayCommand]
-    void SelectCepat() => SelectComputeKey("sm120-5090");
+    void SelectCepat() => SelectComputeKey(CepatPresetKey);
 
     void SelectComputeKey(string key)
     {
