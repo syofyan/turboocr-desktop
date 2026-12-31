@@ -671,7 +671,11 @@ public class MainViewModelTests : IDisposable
         var initial = vm.ProgressText;
         Assert.StartsWith("0/1 file · 0/1 halaman", initial);
 
-        await Task.Delay(1400);
+        // Poll sampai ticker (1 dtk) memperbarui durasi; longgar agar tahan
+        // terhadap jitter scheduling di CI.
+        var deadline = DateTime.UtcNow.AddSeconds(6);
+        while (DateTime.UtcNow < deadline && vm.ProgressText == initial)
+            await Task.Delay(150);
 
         var later = vm.ProgressText;
         Assert.NotEqual(initial, later);
