@@ -1,6 +1,7 @@
 using System.Collections.ObjectModel;
 using System.Diagnostics;
 using System.Globalization;
+using System.Reflection;
 using Avalonia.Media;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
@@ -175,6 +176,24 @@ public sealed partial class MainViewModel : ObservableObject
 
     public IReadOnlyList<ProviderItem> Providers { get; }
     public IReadOnlyList<string> Priorities { get; } = new[] { "low", "medium", "high", "batch" };
+
+    public string AppVersion { get; } = ResolveAppVersion();
+    public string AppVersionLabel => $"Versi {AppVersion}";
+    public string AppVersionLine => $"Versi {AppVersion} · .NET 10 · Avalonia 12.1.6 · CommunityToolkit.Mvvm 8.4.2";
+
+    static string ResolveAppVersion()
+    {
+        var assembly = typeof(MainViewModel).Assembly;
+        var informational = assembly.GetCustomAttribute<AssemblyInformationalVersionAttribute>()?.InformationalVersion;
+        if (!string.IsNullOrWhiteSpace(informational))
+        {
+            var plus = informational.IndexOf('+');
+            var clean = (plus >= 0 ? informational[..plus] : informational).Trim();
+            if (!string.IsNullOrWhiteSpace(clean)) return clean;
+        }
+        var version = assembly.GetName().Version;
+        return version is null ? "0.0.0" : $"{version.Major}.{version.Minor}.{version.Build}";
+    }
 
     [ObservableProperty] private AppPage _currentPage = AppPage.Extract;
     [ObservableProperty] private ProviderItem _selectedProvider;

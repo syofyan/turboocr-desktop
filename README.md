@@ -166,6 +166,8 @@ Build release lokal untuk mesin ini (membuat `dist/turboocr-desktop-<versi>-<rid
 ./scripts/release.sh --clean                # hapus dist/ dulu
 ```
 
+Versi yang tampil di sidebar/Tentang dibaca dari metadata build (`-p:Version`). Script lokal mengambil versi dari `--version` atau tag git `v*` terakhir (fallback `<Version>` di csproj); workflow release mengambilnya dari tag `v*` yang di-push.
+
 CI (`.github/workflows/build.yml`) menjalankan build + test di setiap push/PR; `.github/workflows/release.yml` membangun artefak macOS/Windows/Linux dan mengunggahnya ke GitHub Releases saat tag `v*` di-push.
 
 ## Menjalankan test

@@ -83,7 +83,7 @@
           </Button> -->
         </StackPanel>
 
-        <TextBlock Grid.Row="3" Text="Versi 0.1.0" Classes="caption" Margin="4,0,0,0" />
+        <TextBlock Grid.Row="3" Text="{Binding AppVersionLabel}" Classes="caption" Margin="4,0,0,0" />
       </Grid>
     </Border>
 
@@ -513,7 +513,7 @@
                 <TextBlock Text="Tentang Aplikasi" Classes="h2" />
                 <TextBlock TextWrapping="Wrap" Classes="muted"
                            Text="Aplikasi desktop sumber terbuka (lisensi MIT) untuk OCR batch dokumen PDF dan gambar bertabel menggunakan GPU cloud. Hanya melakukan OCR: bukan ekstraksi field/faktur dan bukan produk resmi TurboOCR." />
-                <TextBlock Classes="caption" Text="Versi 0.1.0 · .NET 10 · Avalonia 12.1.6 · CommunityToolkit.Mvvm 8.4.2" />
+                <TextBlock Classes="caption" Text="{Binding AppVersionLine}" />
               </StackPanel>
             </Border>
 

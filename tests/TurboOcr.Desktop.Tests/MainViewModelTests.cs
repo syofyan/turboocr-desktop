@@ -255,6 +255,9 @@ public class MainViewModelTests : IDisposable
         Assert.True(vm.IncludeSubfolders);
         Assert.Equal("150", vm.DpiText);
         Assert.Equal("8", vm.ConcurrencyText);
+        Assert.Matches(@"^\d+\.\d+\.\d+([.-].+)?$", vm.AppVersion);
+        Assert.Equal($"Versi {vm.AppVersion}", vm.AppVersionLabel);
+        Assert.Contains($".NET 10", vm.AppVersionLine);
     }
 
     [Fact]
