@@ -3,6 +3,7 @@
         x:Class="TurboOcr.Desktop.Views.ConfirmDialog"
         Width="460" SizeToContent="Height" CanResize="False"
         WindowStartupLocation="CenterOwner" ShowInTaskbar="False"
+        Icon="/Assets/app-icon.png"
         Background="White" Title="Konfirmasi">
   <Border Padding="24,22,24,20" Background="White">
     <StackPanel Spacing="18">

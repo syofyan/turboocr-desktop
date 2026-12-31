@@ -4,6 +4,7 @@
         xmlns:domain="using:TurboOcr.Desktop.Domain"
         x:Class="TurboOcr.Desktop.Views.MainWindow"
         x:DataType="vm:MainViewModel"
+        Icon="/Assets/app-icon.png"
         Title="TurboOCR Desktop — OCR Batch PDF &amp; Gambar"
         Width="1240" Height="860" MinWidth="1060" MinHeight="680"
         Background="{StaticResource AppBackground}">
@@ -12,11 +13,8 @@
     <!-- ================= SIDEBAR ================= -->
     <Border Grid.Column="0" Background="White" BorderBrush="{StaticResource Slate200}" BorderThickness="0,0,1,0">
       <Grid RowDefinitions="Auto,Auto,*,Auto" Margin="18,24,18,20">
-        <StackPanel Orientation="Horizontal" Spacing="12">
-          <Border Width="40" Height="40" CornerRadius="11" Background="{StaticResource Primary}">
-            <TextBlock Text="T" FontSize="18" FontWeight="Bold" Foreground="White"
-                       HorizontalAlignment="Center" VerticalAlignment="Center" />
-          </Border>
+        <StackPanel Orientation="Horizontal" Spacing="10">
+          <Image Source="/Assets/app-icon.png" Width="48" Height="48" Stretch="Uniform" />
           <StackPanel VerticalAlignment="Center" Spacing="2">
             <TextBlock Text="TurboOCR" FontSize="16" FontWeight="Bold" Foreground="{StaticResource Slate900}" />
             <TextBlock Text="Desktop" FontSize="11" Foreground="{StaticResource Slate500}" />

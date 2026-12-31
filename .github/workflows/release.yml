@@ -49,6 +49,32 @@ jobs:
           mkdir -p dist
           if [ "${{ matrix.archive }}" = "zip" ]; then
             (cd publish && 7z a "../dist/turboocr-desktop-${{ matrix.rid }}.zip" "${{ matrix.rid }}")
+          elif [[ "${{ matrix.rid }}" == osx-* ]]; then
+            APP="dist/TurboOCR Desktop.app"
+            mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources"
+            cp -R "publish/${{ matrix.rid }}/." "$APP/Contents/MacOS/"
+            cp src/TurboOcr.Desktop/Assets/app.icns "$APP/Contents/Resources/AppIcon.icns"
+            cat > "$APP/Contents/Info.plist" <<'PLIST'
+          <?xml version="1.0" encoding="UTF-8"?>
+          <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+          <plist version="1.0">
+          <dict>
+            <key>CFBundleName</key><string>TurboOCR Desktop</string>
+            <key>CFBundleDisplayName</key><string>TurboOCR Desktop</string>
+            <key>CFBundleIdentifier</key><string>com.syofyan.turboocrdesktop</string>
+            <key>CFBundleVersion</key><string>0.1.0</string>
+            <key>CFBundleShortVersionString</key><string>0.1.0</string>
+            <key>CFBundlePackageType</key><string>APPL</string>
+            <key>CFBundleExecutable</key><string>TurboOcr.Desktop</string>
+            <key>CFBundleIconFile</key><string>AppIcon</string>
+            <key>LSMinimumSystemVersion</key><string>11.0</string>
+            <key>NSHighResolutionCapable</key><true/>
+          </dict>
+          </plist>
+          PLIST
+            chmod +x "$APP/Contents/MacOS/TurboOcr.Desktop"
+            tar -C dist -czf "dist/turboocr-desktop-${{ matrix.rid }}.tar.gz" "TurboOCR Desktop.app"
+            rm -rf "$APP"
           else
             tar -C publish -czf "dist/turboocr-desktop-${{ matrix.rid }}.tar.gz" "${{ matrix.rid }}"
           fi

@@ -9,10 +9,17 @@
     <Version>0.1.0</Version>
     <Product>TurboOCR Desktop</Product>
     <AssemblyTitle>TurboOCR Desktop</AssemblyTitle>
+    <ApplicationIcon>Assets/app.ico</ApplicationIcon>
   </PropertyGroup>
 
   <ItemGroup>
     <InternalsVisibleTo Include="TurboOcr.Desktop.Tests" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <AvaloniaResource Include="Assets/app-icon.png" />
+    <Content Include="Assets/app.ico" CopyToOutputDirectory="PreserveNewest" />
+    <Content Include="Assets/app.icns" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 
   <ItemGroup>
