@@ -37,6 +37,7 @@ public sealed class OcrJobService
     sealed class RunCounters
     {
         public int CompletedFiles;
+        public int CompletedPages;
         public int ProcessedUnits;
         public int RequestsCompleted;
     }
@@ -89,6 +90,7 @@ public sealed class OcrJobService
         var requestsPerFile = request.Format == OutputFormat.Both ? 2 : 1;
         var results = new OcrFileResult?[files.Count];
         var estimates = new int[files.Count];
+        var totalEstimatedPages = 0;
         var totalPageUnits = 0;
         var totalRequests = 0;
         var oversizedCount = 0;
@@ -105,6 +107,7 @@ public sealed class OcrJobService
             estimates[i] = f.Kind == InputFileKind.Image
                 ? 1
                 : await EstimatePagesAsync(f.FullPath, ct).ConfigureAwait(false);
+            totalEstimatedPages += estimates[i];
             totalPageUnits += estimates[i] * requestsPerFile;
             totalRequests += requestsPerFile;
         }
@@ -131,6 +134,8 @@ public sealed class OcrJobService
             request.Progress?.Report(new JobProgress(
                 Volatile.Read(ref counters.CompletedFiles),
                 files.Count,
+                Volatile.Read(ref counters.CompletedPages),
+                totalEstimatedPages,
                 Volatile.Read(ref counters.ProcessedUnits),
                 totalPageUnits,
                 Volatile.Read(ref counters.RequestsCompleted),
@@ -192,9 +197,11 @@ public sealed class OcrJobService
                     var finished = false;
                     try
                     {
-                        results[idx] = await ProcessOneAsync(
+                        var result = await ProcessOneAsync(
                             client, layout, request, entry, estimates[idx], counters, totalPageUnits, totalRequests,
                             files.Count, totalSw, Report, ct).ConfigureAwait(false);
+                        results[idx] = result;
+                        Interlocked.Add(ref counters.CompletedPages, result.Success && result.Pages > 0 ? result.Pages : estimates[idx]);
                         finished = true;
                     }
                     catch (OperationCanceledException) when (ct.IsCancellationRequested)
@@ -204,6 +211,7 @@ public sealed class OcrJobService
                     catch (Exception ex)
                     {
                         results[idx] = Failed(entry, ex.Message);
+                        Interlocked.Add(ref counters.CompletedPages, estimates[idx]);
                         finished = true;
                     }
                     finally

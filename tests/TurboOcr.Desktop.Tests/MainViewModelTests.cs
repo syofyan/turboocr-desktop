@@ -448,7 +448,10 @@ public class MainViewModelTests : IDisposable
         Assert.Equal("https://box.example", factory.Created.Single().BaseUrl);
         Assert.Equal(64, salad.Specs.Single().Environment["TURBOOCR_API_KEY"].Length);
         Assert.Equal(OutputFormat.Json, vm.SelectedFormat);
-        Assert.Equal("Hasil: 1 file · 1 halaman · 1 halaman bertabel · 0 gagal", vm.SummaryText);
+        Assert.Equal("Hasil: 1 file · 1 berhasil · 0 gagal · 1 halaman · 1 halaman bertabel", vm.SummaryText);
+        Assert.Equal("1", vm.SummarySucceededText);
+        Assert.Equal("0", vm.SummaryFailedText);
+        Assert.Equal("1/1", vm.SummaryTablePagesText);
         Assert.Contains("Estimasi biaya", vm.SummaryDetailText);
         Assert.Contains("Selesai", vm.PhaseText);
         Assert.StartsWith("1/1 file · 1/1 halaman", vm.ProgressText);
@@ -474,7 +477,7 @@ public class MainViewModelTests : IDisposable
 
         await vm.StartOcrCommand.ExecuteAsync(null);
 
-        Assert.Equal("Hasil: 1 file · 1 halaman · 0 halaman bertabel · 0 gagal", vm.SummaryText);
+        Assert.Equal("Hasil: 1 file · 1 berhasil · 0 gagal · 1 halaman · 0 halaman bertabel", vm.SummaryText);
         Assert.True(vm.HasWarnings);
         Assert.Contains(vm.Warnings, w => w.Contains("0 tabel") && w.Contains("a.pdf"));
     }
@@ -490,7 +493,9 @@ public class MainViewModelTests : IDisposable
 
         await vm.StartOcrCommand.ExecuteAsync(null);
 
-        Assert.Equal("Hasil: 1 file · 0 halaman · 0 halaman bertabel · 1 gagal", vm.SummaryText);
+        Assert.Equal("Hasil: 1 file · 0 berhasil · 1 gagal · 0 halaman · 0 halaman bertabel", vm.SummaryText);
+        Assert.Equal("0", vm.SummarySucceededText);
+        Assert.Equal("1", vm.SummaryFailedText);
         Assert.True(vm.HasWarnings);
         Assert.Contains(vm.Warnings, w => w.Contains("Gagal") && w.Contains("a.pdf"));
     }
@@ -637,13 +642,13 @@ public class MainViewModelTests : IDisposable
         var startTask = vm.StartOcrCommand.ExecuteAsync(null);
         await readyStarted.Task;
         var initial = vm.ProgressText;
-        Assert.StartsWith("0/1 file · 0/2 halaman", initial);
+        Assert.StartsWith("0/1 file · 0/1 halaman", initial);
 
         await Task.Delay(1400);
 
         var later = vm.ProgressText;
         Assert.NotEqual(initial, later);
-        Assert.StartsWith("0/1 file · 0/2 halaman", later);
+        Assert.StartsWith("0/1 file · 0/1 halaman", later);
         Assert.DoesNotContain("00:00", later);
 
         await vm.ShutdownAsync(TimeSpan.FromSeconds(5));

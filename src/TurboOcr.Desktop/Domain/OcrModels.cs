@@ -52,6 +52,8 @@ public sealed class OcrFileResult
 public sealed record JobProgress(
     int CompletedFiles,
     int TotalFiles,
+    int CompletedPages,
+    int TotalPages,
     int ProcessedPageUnits,
     int TotalPageUnits,
     int RequestsCompleted,

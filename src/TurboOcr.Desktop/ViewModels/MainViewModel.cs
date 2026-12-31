@@ -168,8 +168,11 @@ public sealed partial class MainViewModel : ObservableObject
     Task? _tickerTask;
     int _pCompletedFiles;
     int _pTotalFiles;
+    int _pCompletedPages;
+    int _pTotalPages;
     int _pProcessedUnits;
     int _pTotalUnits;
+    TimeSpan _lastElapsed;
     bool _suppressComputePreferred;
     bool _suppressTagPreferred;
     string _lastAutoOutput = "";
@@ -240,11 +243,17 @@ public sealed partial class MainViewModel : ObservableObject
     [ObservableProperty] private string _concurrencyText = "12";
 
     [ObservableProperty] private bool _isRunning;
+    [ObservableProperty] private bool _hasProgress;
     [ObservableProperty] private string _phaseText = "Siap.";
+    [ObservableProperty] private string _currentFileText = "";
+    [ObservableProperty] private bool _hasCurrentFile;
     [ObservableProperty] private string _progressText = "0/0 file · 0/0 halaman · 00:00";
     [ObservableProperty] private double _progressPercent;
     [ObservableProperty] private string _summaryText = "Belum ada hasil.";
     [ObservableProperty] private string _summaryDetailText = "";
+    [ObservableProperty] private string _summarySucceededText = "0";
+    [ObservableProperty] private string _summaryFailedText = "0";
+    [ObservableProperty] private string _summaryTablePagesText = "0/0";
     [ObservableProperty] private string _errorMessage = "";
     [ObservableProperty] private bool _hasError;
     [ObservableProperty] private bool _hasSummary;
@@ -342,6 +351,13 @@ public sealed partial class MainViewModel : ObservableObject
 
     public string ActiveGpuStatusText =>
         SelectedComputeOption is { } option ? $"{option.Title} · Siap digunakan" : "Siap digunakan";
+
+    public string ProgressFilesText => $"{Volatile.Read(ref _pCompletedFiles)}/{Volatile.Read(ref _pTotalFiles)}";
+    public string ProgressPagesText => $"{Volatile.Read(ref _pCompletedPages)}/{Volatile.Read(ref _pTotalPages)}";
+    public string ProgressElapsedText => CostEstimator.FormatDuration(_lastElapsed);
+    public string ProgressPercentText => $"{ProgressPercent:0}%";
+
+    partial void OnProgressPercentChanged(double value) => OnPropertyChanged(nameof(ProgressPercentText));
 
     public string ActiveGpuPriceText
     {
@@ -876,6 +892,8 @@ public sealed partial class MainViewModel : ObservableObject
         SummaryDetailText = "";
         ProgressPercent = 0;
         ProgressText = "0/0 file · 0/0 halaman · 00:00";
+        CurrentFileText = "";
+        HasCurrentFile = false;
         PhaseText = "Menyiapkan…";
 
         _cts = new CancellationTokenSource();
@@ -911,8 +929,15 @@ public sealed partial class MainViewModel : ObservableObject
 
         _pCompletedFiles = 0;
         _pTotalFiles = 0;
+        _pCompletedPages = 0;
+        _pTotalPages = 0;
         _pProcessedUnits = 0;
         _pTotalUnits = 0;
+        _lastElapsed = TimeSpan.Zero;
+        HasProgress = true;
+        OnPropertyChanged(nameof(ProgressFilesText));
+        OnPropertyChanged(nameof(ProgressPagesText));
+        OnPropertyChanged(nameof(ProgressElapsedText));
         _runStopwatch.Restart();
         _tickerCts = new CancellationTokenSource();
         _tickerTask = RunElapsedTickerAsync(_tickerCts.Token);
@@ -968,10 +993,14 @@ public sealed partial class MainViewModel : ObservableObject
 
     void UpdateProgressText(TimeSpan elapsed)
     {
+        _lastElapsed = elapsed;
         ProgressText =
             $"{Volatile.Read(ref _pCompletedFiles)}/{Volatile.Read(ref _pTotalFiles)} file · " +
-            $"{Volatile.Read(ref _pProcessedUnits)}/{Volatile.Read(ref _pTotalUnits)} halaman · " +
+            $"{Volatile.Read(ref _pCompletedPages)}/{Volatile.Read(ref _pTotalPages)} halaman · " +
             $"{CostEstimator.FormatDuration(elapsed)}";
+        OnPropertyChanged(nameof(ProgressFilesText));
+        OnPropertyChanged(nameof(ProgressPagesText));
+        OnPropertyChanged(nameof(ProgressElapsedText));
     }
 
     bool CanStart => !IsRunning;
@@ -1014,12 +1043,14 @@ public sealed partial class MainViewModel : ObservableObject
     {
         Volatile.Write(ref _pCompletedFiles, progress.CompletedFiles);
         Volatile.Write(ref _pTotalFiles, progress.TotalFiles);
+        Volatile.Write(ref _pCompletedPages, progress.CompletedPages);
+        Volatile.Write(ref _pTotalPages, progress.TotalPages);
         Volatile.Write(ref _pProcessedUnits, progress.ProcessedPageUnits);
         Volatile.Write(ref _pTotalUnits, progress.TotalPageUnits);
         UpdateProgressText(progress.Elapsed);
-        PhaseText = string.IsNullOrWhiteSpace(progress.CurrentFile)
-            ? progress.Phase
-            : $"{progress.Phase} ({progress.CurrentFile})";
+        PhaseText = progress.Phase;
+        CurrentFileText = progress.CurrentFile ?? "";
+        HasCurrentFile = !string.IsNullOrWhiteSpace(CurrentFileText);
         ProgressPercent = progress.TotalPageUnits > 0
             ? Math.Clamp(100.0 * progress.ProcessedPageUnits / progress.TotalPageUnits, 0, 100)
             : 0;
@@ -1034,8 +1065,11 @@ public sealed partial class MainViewModel : ObservableObject
             SetError(summary.FatalError);
 
         SummaryText =
-            $"Hasil: {summary.Files.Count} file · {summary.TotalPages} halaman · " +
-            $"{summary.TablePages} halaman bertabel · {summary.FailedFiles} gagal";
+            $"Hasil: {summary.Files.Count} file · {summary.SucceededFiles} berhasil · {summary.FailedFiles} gagal · " +
+            $"{summary.TotalPages} halaman · {summary.TablePages} halaman bertabel";
+        SummarySucceededText = summary.SucceededFiles.ToString(CultureInfo.InvariantCulture);
+        SummaryFailedText = summary.FailedFiles.ToString(CultureInfo.InvariantCulture);
+        SummaryTablePagesText = $"{summary.TablePages}/{summary.TotalPages}";
         SummaryDetailText =
             $"Durasi: {CostEstimator.FormatDuration(summary.Duration)} · " +
             $"Estimasi biaya box: {CostEstimator.FormatUsd(summary.EstimatedCostUsd)} " +

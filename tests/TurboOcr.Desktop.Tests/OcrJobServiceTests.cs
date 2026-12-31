@@ -706,7 +706,8 @@ public class OcrJobServiceTests : IDisposable
 
         Assert.Equal(3, summary.TotalPages);
         Assert.Equal(2, summary.ZeroTableFiles);
-        Assert.Contains(progress.Items, p => p.TotalPageUnits == 6 && p.TotalRequests == 4);
+        Assert.Contains(progress.Items, p => p.TotalPages == 3 && p.TotalPageUnits == 6 && p.TotalRequests == 4);
+        Assert.Equal(3, progress.Items.Last().CompletedPages);
         Assert.Equal(6, progress.Items.Last().ProcessedPageUnits);
         Assert.Equal(4, progress.Items.Last().RequestsCompleted);
         Assert.Equal(2, progress.Items.Last().CompletedFiles);
