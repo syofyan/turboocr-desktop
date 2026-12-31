@@ -256,7 +256,6 @@ jobs:
         with:
           tag_name: ${{ needs.meta.outputs.tag }}
           name: ${{ needs.meta.outputs.tag }}
-          target_commitish: ${{ needs.meta.outputs.tag }}
           files: dist/*
           generate_release_notes: true
           fail_on_unmatched_files: true
