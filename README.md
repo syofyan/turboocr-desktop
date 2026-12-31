@@ -14,6 +14,10 @@ Aplikasi desktop open source (MIT) untuk OCR batch dokumen PDF dan gambar menggu
 
 *Halaman Provider GPU.*
 
+## Unduh rilis
+
+Build siap pakai untuk macOS, Windows, dan Linux tersedia di halaman [Releases](https://github.com/syofyan/turboocr-desktop/releases). Setiap rilis memakai tag `vX.Y.Z` dan berisi arsip aplikasi *self-contained* serta file checksum `SHA256SUMS.txt`.
+
 ## Fitur
 
 - **Menu sederhana:** Provider GPU dan Proses OCR. Tag image aktif ditampilkan di kartu status pada sidebar.
