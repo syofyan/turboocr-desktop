@@ -201,9 +201,22 @@ public class MainViewModelTests : IDisposable
         }
     }
 
+    sealed class VmFakeFolderOpener : IFolderOpener
+    {
+        public int Calls { get; private set; }
+        public string LastPath { get; private set; } = "";
+        public Exception? Exception { get; set; }
+        public void OpenFolder(string path)
+        {
+            Calls++;
+            LastPath = path;
+            if (Exception != null) throw Exception;
+        }
+    }
+
     static (MainViewModel Vm, VmFakeProvider Salad, VmFakeProvider RunPod, VmFakeFactory Factory, VmFakePicker Picker, VmFakeTagService Tags, VmFakeStore Store) CreateVm(
         AppSettings? settings = null, Action<VmFakeClient>? configureClient = null, IConfirmDialog? confirmDialog = null,
-        ComputeOption[]? runpodOptions = null)
+        ComputeOption[]? runpodOptions = null, IFolderOpener? folderOpener = null)
     {
         var salad = new VmFakeProvider("salad", "SaladCloud");
         var runpod = runpodOptions is { Length: > 0 }
@@ -216,7 +229,7 @@ public class MainViewModelTests : IDisposable
         var store = new VmFakeStore { Initial = settings ?? new AppSettings() };
         var jobService = new OcrJobService(factory, (_, _) => Task.CompletedTask);
         var vm = new MainViewModel(store, new ICloudProvider[] { salad, runpod }, tags, picker, jobService,
-            confirmDialog ?? new VmFakeConfirmDialog());
+            confirmDialog ?? new VmFakeConfirmDialog(), folderOpener ?? new VmFakeFolderOpener());
         return (vm, salad, runpod, factory, picker, tags, store);
     }
 
@@ -534,6 +547,44 @@ public class MainViewModelTests : IDisposable
         Assert.Equal(150, store.Saved.Dpi);
         Assert.Equal(4, store.Saved.Concurrency);
         Assert.Equal("v1.0.5", store.Saved.ImageTag);
+    }
+
+    [Fact]
+    public async Task StartCommand_AfterCompletion_ShowsAndOpensOutputFolderButton()
+    {
+        AddPdf();
+        var opener = new VmFakeFolderOpener();
+        var (vm, _, _, _, _, _, _) = CreateVm(folderOpener: opener);
+        FillValidSalad(vm, _input, _output);
+        vm.IsFormatJson = true;
+        Assert.False(vm.HasOutputFolder);
+        Assert.False(vm.OpenOutputFolderCommand.CanExecute(null));
+
+        await vm.StartOcrCommand.ExecuteAsync(null);
+
+        Assert.True(vm.HasOutputFolder);
+        Assert.True(vm.OpenOutputFolderCommand.CanExecute(null));
+        vm.OpenOutputFolderCommand.Execute(null);
+        Assert.Equal(1, opener.Calls);
+        Assert.Equal(_output, opener.LastPath);
+    }
+
+    [Fact]
+    public async Task OpenOutputFolder_WhenOpenerFails_ShowsErrorMessage()
+    {
+        AddPdf();
+        var opener = new VmFakeFolderOpener { Exception = new InvalidOperationException("no file manager") };
+        var (vm, _, _, _, _, _, _) = CreateVm(folderOpener: opener);
+        FillValidSalad(vm, _input, _output);
+        vm.IsFormatJson = true;
+        await vm.StartOcrCommand.ExecuteAsync(null);
+        Assert.False(vm.HasError);
+
+        vm.OpenOutputFolderCommand.Execute(null);
+
+        Assert.True(vm.HasError);
+        Assert.Contains("Gagal membuka folder hasil", vm.ErrorMessage);
+        Assert.Contains("no file manager", vm.ErrorMessage);
     }
 
     [Fact]

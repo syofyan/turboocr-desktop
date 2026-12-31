@@ -155,6 +155,7 @@ public sealed partial class MainViewModel : ObservableObject
     readonly IFolderPicker _folderPicker;
     readonly OcrJobService _jobService;
     readonly IConfirmDialog _confirmDialog;
+    readonly IFolderOpener _folderOpener;
 
     AppSettings _settings;
     OutputFormat _format;
@@ -251,6 +252,7 @@ public sealed partial class MainViewModel : ObservableObject
     [ObservableProperty] private string _summarySucceededText = "0";
     [ObservableProperty] private string _summaryFailedText = "0";
     [ObservableProperty] private string _summaryTablePagesText = "0/0";
+    [ObservableProperty] private string _lastOutputDirectory = "";
     [ObservableProperty] private string _errorMessage = "";
     [ObservableProperty] private bool _hasError;
     [ObservableProperty] private bool _hasSummary;
@@ -264,13 +266,15 @@ public sealed partial class MainViewModel : ObservableObject
         IImageTagService imageTagService,
         IFolderPicker folderPicker,
         OcrJobService jobService,
-        IConfirmDialog confirmDialog)
+        IConfirmDialog confirmDialog,
+        IFolderOpener folderOpener)
     {
         _settingsStore = settingsStore;
         _imageTagService = imageTagService;
         _folderPicker = folderPicker;
         _jobService = jobService;
         _confirmDialog = confirmDialog;
+        _folderOpener = folderOpener;
         _settings = settingsStore.Load();
 
         Providers = providers.Select(p => new ProviderItem(p)).ToList();
@@ -364,6 +368,30 @@ public sealed partial class MainViewModel : ObservableObject
     }
 
     public string ActiveImageText => SelectedImageTag?.Name ?? ImageCatalog.FallbackTag;
+
+    public bool HasOutputFolder => !string.IsNullOrWhiteSpace(LastOutputDirectory);
+
+    partial void OnLastOutputDirectoryChanged(string value)
+    {
+        OnPropertyChanged(nameof(HasOutputFolder));
+        OpenOutputFolderCommand.NotifyCanExecuteChanged();
+    }
+
+    bool CanOpenOutputFolder => HasOutputFolder;
+
+    [RelayCommand(CanExecute = nameof(CanOpenOutputFolder))]
+    void OpenOutputFolder()
+    {
+        if (string.IsNullOrWhiteSpace(LastOutputDirectory)) return;
+        try
+        {
+            _folderOpener.OpenFolder(LastOutputDirectory);
+        }
+        catch (Exception ex)
+        {
+            SetError($"Gagal membuka folder hasil: {ex.Message}");
+        }
+    }
 
     public string PricingRefreshLabel => IsRefreshingPricing ? "Memuat…" : "Perbarui Harga dan Stok";
 
@@ -899,6 +927,7 @@ public sealed partial class MainViewModel : ObservableObject
         HasSummary = false;
         SummaryText = "Belum ada hasil.";
         SummaryDetailText = "";
+        LastOutputDirectory = "";
         ProgressPercent = 0;
         ProgressText = "0/0 file · 0/0 halaman · 00:00";
         CurrentFileText = "";
@@ -1088,6 +1117,8 @@ public sealed partial class MainViewModel : ObservableObject
         SummarySucceededText = summary.SucceededFiles.ToString(CultureInfo.InvariantCulture);
         SummaryFailedText = summary.FailedFiles.ToString(CultureInfo.InvariantCulture);
         SummaryTablePagesText = $"{summary.TablePages}/{summary.TotalPages}";
+        var outputDir = OutputDirectory.Trim();
+        LastOutputDirectory = summary.Files.Count > 0 && Directory.Exists(outputDir) ? outputDir : "";
         SummaryDetailText =
             $"Durasi: {CostEstimator.FormatDuration(summary.Duration)} · " +
             $"Estimasi biaya box: {CostEstimator.FormatUsd(summary.EstimatedCostUsd)} " +

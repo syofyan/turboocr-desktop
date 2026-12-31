@@ -36,6 +36,7 @@ Aplikasi desktop open source (MIT) untuk **OCR batch dokumen PDF dan gambar bert
 - **Image TurboOCR**: repository `kapteng/dtractor-turboocr`; tag diambil dari Docker Hub API publik, difilter semver `vX.Y.Z`, diurutkan terbaru dan **dibatasi 3 tag terbaru** saja. **Tag terbaru selalu dipilih otomatis** saat aplikasi start dan sebelum setiap proses OCR dimulai (tidak ada tag yang di-pin/direkomendasikan); tag aktif ditampilkan di kartu status provider pada sidebar. Fallback internal `v1.0.5` hanya dipakai bila Docker Hub gagal diakses.
 - **Pengaturan**: provider & kredensial, pilihan tag image, GPU, folder input/output, subfolder, format output, DPI (default `120`, rentang `50–300`), concurrency (default `12`, rentang `1–16`).
 - **Progres & ringkasan**: `file · halaman · waktu`, ringkasan jumlah file/halaman/halaman bertabel/gagal, durasi, estimasi biaya box, peringatan file dengan 0 tabel dan daftar file gagal.
+- **Buka Folder Hasil**: setelah OCR selesai, tombol **Buka Folder Hasil** muncul di ringkasan untuk membuka folder output di Finder/Explorer/file manager.
 - **Guard ukuran**: PDF > **50 MB** ditandai gagal dan tidak diunggah (batas body TurboOCR).
 - **Auto-stop wajib & seragam**: box (container group SaladCloud / pod RunPod) **langsung dihapus** (DELETE) di blok `finally` — sukses, error, timeout, dibatalkan, atau aplikasi ditutup. Tidak ada opsi untuk mematikan auto-stop.
 - **Privasi**: tanpa telemetry; API key hanya disimpan lokal dengan izin file ketat; API key box di-generate acak per sesi dan tidak ditulis ke log.

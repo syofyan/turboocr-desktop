@@ -272,7 +272,11 @@
 
                 <Border Classes="success" IsVisible="{Binding HasSummary}">
                   <StackPanel Spacing="10">
-                    <TextBlock Text="{Binding SummaryText}" FontSize="14" FontWeight="Bold" Foreground="{StaticResource Slate900}" TextWrapping="Wrap" />
+                    <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12">
+                      <TextBlock Text="{Binding SummaryText}" FontSize="14" FontWeight="Bold" Foreground="{StaticResource Slate900}" TextWrapping="Wrap" VerticalAlignment="Center" />
+                      <Button Grid.Column="1" Content="Buka Folder Hasil" Command="{Binding OpenOutputFolderCommand}"
+                              IsVisible="{Binding HasOutputFolder}" VerticalAlignment="Center" />
+                    </Grid>
                     <Grid ColumnDefinitions="*,*,*" ColumnSpacing="10">
                       <Border Background="White" BorderBrush="#A9E5D3" BorderThickness="1" CornerRadius="10" Padding="12,9">
                         <StackPanel Spacing="2">

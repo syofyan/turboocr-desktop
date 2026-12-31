@@ -5,6 +5,7 @@ using TurboOcr.Desktop.Application;
 using TurboOcr.Desktop.Application.Ports;
 using TurboOcr.Desktop.Infrastructure.DockerHub;
 using TurboOcr.Desktop.Infrastructure.Ocr;
+using TurboOcr.Desktop.Infrastructure.Platform;
 using TurboOcr.Desktop.Infrastructure.RunPod;
 using TurboOcr.Desktop.Infrastructure.Salad;
 using TurboOcr.Desktop.Infrastructure.Storage;
@@ -37,8 +38,9 @@ public partial class App : AvaloniaApplication
             var clientFactory = new TurboOcrClientFactory(ocrHttp, new TurboOcrClientOptions());
             var jobService = new OcrJobService(clientFactory);
             var confirmDialog = new AvaloniaConfirmDialog();
+            var folderOpener = new ShellFolderOpener();
 
-            var vm = new MainViewModel(settingsStore, providers, tagService, folderPicker, jobService, confirmDialog);
+            var vm = new MainViewModel(settingsStore, providers, tagService, folderPicker, jobService, confirmDialog, folderOpener);
             var window = new MainWindow { DataContext = vm };
             desktop.MainWindow = window;
             // Ambil tag terbaru dari Docker Hub saat startup agar image terbaru otomatis terpilih.
