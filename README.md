@@ -156,6 +156,16 @@ Publish mandiri (contoh macOS arm64):
 dotnet publish src/TurboOcr.Desktop/TurboOcr.Desktop.csproj -c Release -r osx-arm64 --self-contained true -o publish/osx-arm64
 ```
 
+Build release lokal untuk mesin ini (membuat `dist/turboocr-desktop-<versi>-<rid>.tar.gz` atau `.zip`; macOS dibungkus `TurboOCR Desktop.app` lengkap dengan icon dan `Info.plist`):
+
+```bash
+./scripts/release.sh                        # RID mesin saat ini
+./scripts/release.sh --version 0.1.0        # set versi eksplisit (default: tag v* / csproj)
+./scripts/release.sh osx-arm64 win-x64      # build RID tertentu
+./scripts/release.sh --all                  # semua RID: linux-x64, win-x64, osx-arm64, osx-x64
+./scripts/release.sh --clean                # hapus dist/ dulu
+```
+
 CI (`.github/workflows/build.yml`) menjalankan build + test di setiap push/PR; `.github/workflows/release.yml` membangun artefak macOS/Windows/Linux dan mengunggahnya ke GitHub Releases saat tag `v*` di-push.
 
 ## Menjalankan test
