@@ -27,50 +27,48 @@
           <TextBlock Classes="section" Text="MENU" Margin="12,0,0,6" />
           <Button Classes="nav" Classes.active="{Binding IsExtractPage}" Command="{Binding GoExtractCommand}">
             <StackPanel Orientation="Horizontal" Spacing="12">
-              <Border Width="24" Height="24" CornerRadius="7" Background="{StaticResource PrimarySoft}">
-                <TextBlock Text="1" FontSize="11" FontWeight="Bold" Foreground="{StaticResource Primary}"
-                           HorizontalAlignment="Center" VerticalAlignment="Center" />
+              <Border Classes="nav-icon" Classes.active="{Binding IsExtractPage}">
+                <TextBlock Classes="nav-icon-text" Classes.active="{Binding IsExtractPage}" Text="1" />
               </Border>
               <TextBlock Text="Proses OCR" VerticalAlignment="Center" />
             </StackPanel>
           </Button>
           <Button Classes="nav" Classes.active="{Binding IsProviderPage}" Command="{Binding GoProviderCommand}">
             <StackPanel Orientation="Horizontal" Spacing="12">
-              <Border Width="24" Height="24" CornerRadius="7" Background="{StaticResource Slate100}">
-                <TextBlock Text="2" FontSize="11" FontWeight="Bold" Foreground="{StaticResource Slate600}"
-                           HorizontalAlignment="Center" VerticalAlignment="Center" />
+              <Border Classes="nav-icon" Classes.active="{Binding IsProviderPage}">
+                <TextBlock Classes="nav-icon-text" Classes.active="{Binding IsProviderPage}" Text="2" />
               </Border>
               <TextBlock Text="Provider GPU" VerticalAlignment="Center" />
             </StackPanel>
           </Button>
           <Button Classes="nav" Classes.active="{Binding IsImagePage}" Command="{Binding GoImageCommand}">
             <StackPanel Orientation="Horizontal" Spacing="12">
-              <Border Width="24" Height="24" CornerRadius="7" Background="{StaticResource Slate100}">
-                <TextBlock Text="3" FontSize="11" FontWeight="Bold" Foreground="{StaticResource Slate600}"
-                           HorizontalAlignment="Center" VerticalAlignment="Center" />
+              <Border Classes="nav-icon" Classes.active="{Binding IsImagePage}">
+                <TextBlock Classes="nav-icon-text" Classes.active="{Binding IsImagePage}" Text="3" />
               </Border>
               <TextBlock Text="Docker Image" VerticalAlignment="Center" />
             </StackPanel>
           </Button>
         </StackPanel>
 
-        <StackPanel Grid.Row="3" Spacing="10">
+        <StackPanel Grid.Row="3" Spacing="8">
+          <Border Height="1" Background="{StaticResource Slate200}" Margin="2,2,2,4" />
+          <TextBlock Classes="section" Text="LAINNYA" Margin="12,2,0,2" />
           <Button Classes="nav" Classes.active="{Binding IsAboutPage}" Command="{Binding GoAboutCommand}">
             <StackPanel Orientation="Horizontal" Spacing="12">
-              <Border Width="24" Height="24" CornerRadius="7" Background="{StaticResource Slate100}">
-                <TextBlock Text="i" FontSize="11" FontWeight="Bold" Foreground="{StaticResource Slate600}"
-                           HorizontalAlignment="Center" VerticalAlignment="Center" />
+              <Border Classes="nav-icon" Classes.active="{Binding IsAboutPage}">
+                <TextBlock Classes="nav-icon-text" Classes.active="{Binding IsAboutPage}" Text="i" />
               </Border>
               <TextBlock Text="Informasi" VerticalAlignment="Center" />
             </StackPanel>
           </Button>
-          <Border Classes="soft" Padding="14">
-            <StackPanel Spacing="7">
-              <TextBlock Classes="section" Text="AKTIF" />
+          <Border Classes="soft" Padding="12" Margin="0,4,0,0">
+            <StackPanel Spacing="5">
+              <TextBlock Classes="section" Text="PROVIDER AKTIF" />
               <TextBlock Text="{Binding SelectedProvider.DisplayName}" FontSize="13" FontWeight="SemiBold"
                          Foreground="{StaticResource Slate900}" />
               <TextBlock Text="{Binding SelectedComputeOption.Title}" Classes="muted" FontSize="11.5" />
-              <StackPanel Orientation="Horizontal" Spacing="8" Margin="0,6,0,0">
+              <StackPanel Orientation="Horizontal" Spacing="8" Margin="0,4,0,0">
                 <Border Width="8" Height="8" CornerRadius="4" Background="{StaticResource Success}" VerticalAlignment="Center" />
                 <TextBlock Text="Box dihapus secara otomatis" FontSize="11" Foreground="{StaticResource Success}" FontWeight="SemiBold" />
               </StackPanel>
