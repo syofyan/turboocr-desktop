@@ -561,7 +561,7 @@ public class MainViewModelTests : IDisposable
 
         vm.GoAboutCommand.Execute(null);
         Assert.True(vm.IsAboutPage);
-        Assert.Contains("Tentang", vm.CurrentPageTitle);
+        Assert.Contains("Informasi", vm.CurrentPageTitle);
 
         vm.GoExtractCommand.Execute(null);
         Assert.True(vm.IsExtractPage);

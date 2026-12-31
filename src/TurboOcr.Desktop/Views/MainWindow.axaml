@@ -52,18 +52,18 @@
               <TextBlock Text="Docker Image" VerticalAlignment="Center" />
             </StackPanel>
           </Button>
+        </StackPanel>
+
+        <StackPanel Grid.Row="3" Spacing="10">
           <Button Classes="nav" Classes.active="{Binding IsAboutPage}" Command="{Binding GoAboutCommand}">
             <StackPanel Orientation="Horizontal" Spacing="12">
               <Border Width="24" Height="24" CornerRadius="7" Background="{StaticResource Slate100}">
                 <TextBlock Text="i" FontSize="11" FontWeight="Bold" Foreground="{StaticResource Slate600}"
                            HorizontalAlignment="Center" VerticalAlignment="Center" />
               </Border>
-              <TextBlock Text="Tentang dan Kredit" VerticalAlignment="Center" />
+              <TextBlock Text="Informasi" VerticalAlignment="Center" />
             </StackPanel>
           </Button>
-        </StackPanel>
-
-        <StackPanel Grid.Row="3" Spacing="12">
           <Border Classes="soft" Padding="14">
             <StackPanel Spacing="7">
               <TextBlock Classes="section" Text="AKTIF" />

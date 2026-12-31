@@ -275,7 +275,7 @@ public sealed partial class MainViewModel : ObservableObject
     {
         AppPage.Provider => "Provider dan GPU",
         AppPage.Image => "Image TurboOCR",
-        AppPage.About => "Tentang dan Kredit",
+        AppPage.About => "Informasi",
         _ => "Proses OCR",
     };
 
@@ -283,7 +283,7 @@ public sealed partial class MainViewModel : ObservableObject
     {
         AppPage.Provider => "Pilih provider cloud, isi kredensial, dan tentukan GPU yang akan digunakan.",
         AppPage.Image => "Pilih versi image TurboOCR yang akan dijalankan pada box.",
-        AppPage.About => "Informasi kredit, privasi, auto-stop, dan lisensi aplikasi.",
+        AppPage.About => "Informasi aplikasi, kredit, privasi, auto-stop, dan lisensi.",
         _ => "Pilih folder, tentukan format hasil, lalu mulai pemrosesan OCR.",
     };
 
