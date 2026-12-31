@@ -555,7 +555,7 @@
                 </Border>
 
                 <TextBlock Classes="caption" TextWrapping="Wrap"
-                           Text="Tag yang direkomendasikan: v1.0.4. Daftar tag diambil dari Docker Hub publik; jika offline, aplikasi menggunakan daftar bawaan." />
+                           Text="Menampilkan maksimal 3 tag terbaru dari Docker Hub publik. Tag yang direkomendasikan: v1.0.4; jika offline, aplikasi menggunakan daftar bawaan." />
               </StackPanel>
             </Border>
           </StackPanel>

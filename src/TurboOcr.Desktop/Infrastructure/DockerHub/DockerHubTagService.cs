@@ -16,6 +16,9 @@ public sealed class DockerHubTagService : IImageTagService
     public const string DefaultEndpoint =
         "https://hub.docker.com/v2/repositories/kapteng/dtractor-turboocr/tags?page_size=100&ordering=last_updated";
 
+    /// <summary>Batasi daftar tag yang ditampilkan ke 3 versi terbaru.</summary>
+    public const int MaxTags = 3;
+
     static readonly Regex SemverRegex = new(@"^v(\d+)\.(\d+)\.(\d+)$", RegexOptions.Compiled | RegexOptions.CultureInvariant);
 
     readonly HttpClient _http;
@@ -105,6 +108,7 @@ public sealed class DockerHubTagService : IImageTagService
             .ThenByDescending(p => p.Minor)
             .ThenByDescending(p => p.Patch)
             .Select(p => p.Info)
+            .Take(MaxTags)
             .ToList();
     }
 
