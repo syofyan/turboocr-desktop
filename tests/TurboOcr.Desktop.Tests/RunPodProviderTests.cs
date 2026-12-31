@@ -106,6 +106,88 @@ public class RunPodProviderTests
         Assert.Contains("RunPod HTTP 400", ex.Message);
         Assert.Contains("insufficient balance", ex.Message);
         Assert.DoesNotContain("rp-secret", ex.Message);
+        // Respons HTTP error eksplisit berarti pod tidak dibuat: jangan panggil list/delete cleanup.
+        Assert.Single(http.Requests);
+    }
+
+    [Fact]
+    public async Task CreateWorkspace_NetworkFailureAfterPost_CleansUpOrphanPodByName()
+    {
+        var deleted = new List<string>();
+        var http = new FakeHttp((req, _) =>
+        {
+            var path = req.RequestUri!.AbsolutePath;
+            if (req.Method == HttpMethod.Post && path == "/v2/pods")
+                throw new HttpRequestException("connection reset");
+            if (req.Method == HttpMethod.Get && path == "/v2/pods")
+                return FakeHttp.Json("{\"pods\":[{\"id\":\"other\",\"name\":\"other\"},{\"id\":\"pod-orphan\",\"name\":\"turboocr-test\"}]}");
+            if (req.Method == HttpMethod.Delete && path == "/v2/pods/pod-orphan")
+            {
+                deleted.Add("pod-orphan");
+                return new HttpResponseMessage(HttpStatusCode.OK);
+            }
+            return FakeHttp.Text("unexpected", HttpStatusCode.NotFound);
+        });
+        var provider = new RunPodProvider(new HttpClient(http), Base);
+
+        await Assert.ThrowsAsync<HttpRequestException>(() => provider.CreateWorkspaceAsync(Cred(), Spec()));
+
+        Assert.Equal(new[] { "pod-orphan" }, deleted);
+        var listReq = http.Requests.Single(r => r.Method == HttpMethod.Get && r.RequestUri!.AbsolutePath == "/v2/pods");
+        Assert.Equal("rp-secret", listReq.Headers.Authorization!.Parameter);
+        var deleteReq = http.Requests.Single(r => r.Method == HttpMethod.Delete);
+        Assert.Equal("rp-secret", deleteReq.Headers.Authorization!.Parameter);
+    }
+
+    [Fact]
+    public async Task CreateWorkspace_CancelAfterPost_CleansUpOrphanAndRethrowsCancellation()
+    {
+        using var cts = new CancellationTokenSource();
+        var deleted = false;
+        var http = new FakeHttp((req, _) =>
+        {
+            var path = req.RequestUri!.AbsolutePath;
+            if (req.Method == HttpMethod.Post && path == "/v2/pods")
+            {
+                cts.Cancel();
+                throw new OperationCanceledException(cts.Token);
+            }
+            if (req.Method == HttpMethod.Get && path == "/v2/pods")
+                return FakeHttp.Json("{\"pods\":[{\"id\":\"pod-orphan\",\"name\":\"turboocr-test\"}]}");
+            if (req.Method == HttpMethod.Delete && path == "/v2/pods/pod-orphan")
+            {
+                deleted = true;
+                return new HttpResponseMessage(HttpStatusCode.OK);
+            }
+            return FakeHttp.Text("unexpected", HttpStatusCode.NotFound);
+        });
+        var provider = new RunPodProvider(new HttpClient(http), Base);
+
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() =>
+            provider.CreateWorkspaceAsync(Cred(), Spec(), cts.Token));
+
+        Assert.True(deleted);
+    }
+
+    [Fact]
+    public async Task CreateWorkspace_CleanupFails_SurfacesCleanupFailureWithoutLeakingKey()
+    {
+        var http = new FakeHttp((req, _) =>
+        {
+            var path = req.RequestUri!.AbsolutePath;
+            if (req.Method == HttpMethod.Post && path == "/v2/pods")
+                throw new HttpRequestException("connection reset");
+            if (req.Method == HttpMethod.Get && path == "/v2/pods")
+                return FakeHttp.Text("list failed", HttpStatusCode.InternalServerError);
+            return FakeHttp.Text("unexpected", HttpStatusCode.NotFound);
+        });
+        var provider = new RunPodProvider(new HttpClient(http), Base);
+
+        var ex = await Assert.ThrowsAsync<CloudProviderException>(() => provider.CreateWorkspaceAsync(Cred(), Spec()));
+
+        Assert.Contains("cleanup", ex.Message);
+        Assert.Contains("dashboard RunPod", ex.Message);
+        Assert.DoesNotContain("rp-secret", ex.Message);
     }
 
     [Fact]

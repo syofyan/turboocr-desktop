@@ -85,13 +85,71 @@ public sealed class RunPodProvider : ICloudProvider
             ports = new[] { $"{spec.ExposedPort}/http" },
             env = spec.Environment,
         };
-        using var req = NewRequest(HttpMethod.Post, "/v2/pods", credential.ApiKey, JsonSerializer.Serialize(body));
-        using var resp = await _http.SendAsync(req, ct).ConfigureAwait(false);
-        if (!resp.IsSuccessStatusCode)
-            throw await ErrorAsync(resp, ct).ConfigureAwait(false);
-        var text = await resp.Content.ReadAsStringAsync(ct).ConfigureAwait(false);
-        using var doc = JsonDocument.Parse(text);
-        return ParseWorkspace(doc.RootElement);
+        var postAttempted = false;
+        var postResponseReceived = false;
+        var postMayHaveCreated = false;
+        try
+        {
+            using var req = NewRequest(HttpMethod.Post, "/v2/pods", credential.ApiKey, JsonSerializer.Serialize(body));
+            postAttempted = true;
+            using var resp = await _http.SendAsync(req, ct).ConfigureAwait(false);
+            postResponseReceived = true;
+            if (!resp.IsSuccessStatusCode)
+                throw await ErrorAsync(resp, ct).ConfigureAwait(false);
+            postMayHaveCreated = true;
+            var text = await resp.Content.ReadAsStringAsync(ct).ConfigureAwait(false);
+            using var doc = JsonDocument.Parse(text);
+            return ParseWorkspace(doc.RootElement);
+        }
+        catch (Exception ex) when (postAttempted && (postMayHaveCreated || !postResponseReceived))
+        {
+            // POST mungkin sudah diterima RunPod (response hilang/timeout/cancel/body invalid).
+            // Cari pod berdasarkan nama unik lalu hapus agar tidak orphan dan tetap ditagih.
+            var cleanupError = await CleanupPodByNameAsync(credential.ApiKey, spec.Name).ConfigureAwait(false);
+            if (cleanupError is null)
+                throw;
+
+            var message = $"{ex.Message} (cleanup pod '{spec.Name}' gagal: {cleanupError.Message}; cek dashboard RunPod)";
+            if (ex is OperationCanceledException oce)
+                throw new OperationCanceledException(message, oce, oce.CancellationToken);
+            throw new CloudProviderException(0, message);
+        }
+    }
+
+    async Task<Exception?> CleanupPodByNameAsync(string apiKey, string podName)
+    {
+        try
+        {
+            using var timeoutCts = new CancellationTokenSource(TimeSpan.FromSeconds(30));
+            using var listReq = NewRequest(HttpMethod.Get, "/v2/pods", apiKey);
+            using var listResp = await _http.SendAsync(listReq, timeoutCts.Token).ConfigureAwait(false);
+            if (!listResp.IsSuccessStatusCode)
+                return new CloudProviderException((int)listResp.StatusCode,
+                    $"RunPod HTTP {(int)listResp.StatusCode}: gagal mengambil daftar pod untuk cleanup.");
+            var text = await listResp.Content.ReadAsStringAsync(timeoutCts.Token).ConfigureAwait(false);
+            using var doc = JsonDocument.Parse(text);
+            if (!doc.RootElement.TryGetProperty("pods", out var pods) || pods.ValueKind != JsonValueKind.Array)
+                return null;
+            foreach (var pod in pods.EnumerateArray())
+            {
+                if (pod.ValueKind != JsonValueKind.Object) continue;
+                if (!string.Equals(Str(pod, "name"), podName, StringComparison.Ordinal)) continue;
+                var id = Str(pod, "id");
+                if (string.IsNullOrWhiteSpace(id))
+                    return new CloudProviderException(0, $"Pod '{podName}' ditemukan tanpa id; tidak bisa cleanup.");
+                using var delReq = NewRequest(HttpMethod.Delete, $"/v2/pods/{Uri.EscapeDataString(id)}", apiKey);
+                using var delResp = await _http.SendAsync(delReq, timeoutCts.Token).ConfigureAwait(false);
+                if (!delResp.IsSuccessStatusCode && delResp.StatusCode != HttpStatusCode.NotFound)
+                    return new CloudProviderException((int)delResp.StatusCode,
+                        $"RunPod HTTP {(int)delResp.StatusCode}: gagal menghapus pod {id} saat cleanup.");
+                return null;
+            }
+            return null;
+        }
+        catch (Exception ex)
+        {
+            return ex;
+        }
     }
 
     public async Task<CloudWorkspace?> GetWorkspaceAsync(ProviderCredential credential, string workspaceId, CancellationToken ct = default)
