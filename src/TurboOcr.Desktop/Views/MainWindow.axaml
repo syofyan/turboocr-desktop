@@ -51,18 +51,8 @@
           </Button>
         </StackPanel>
 
-        <StackPanel Grid.Row="3" Spacing="8">
-          <Border Height="1" Background="{StaticResource Slate200}" Margin="2,2,2,4" />
-          <TextBlock Classes="section" Text="LAINNYA" Margin="12,2,0,2" />
-          <Button Classes="nav" Classes.active="{Binding IsAboutPage}" Command="{Binding GoAboutCommand}">
-            <StackPanel Orientation="Horizontal" Spacing="12">
-              <Border Classes="nav-icon" Classes.active="{Binding IsAboutPage}">
-                <TextBlock Classes="nav-icon-text" Classes.active="{Binding IsAboutPage}" Text="i" />
-              </Border>
-              <TextBlock Text="Informasi" VerticalAlignment="Center" />
-            </StackPanel>
-          </Button>
-          <Border Classes="soft" Padding="12" Margin="0,4,0,0">
+        <StackPanel Grid.Row="2" VerticalAlignment="Center" Spacing="8" Margin="0,12,0,0">
+          <Border Classes="soft" Padding="12">
             <StackPanel Spacing="5">
               <TextBlock Classes="section" Text="PROVIDER AKTIF" />
               <TextBlock Text="{Binding SelectedProvider.DisplayName}" FontSize="13" FontWeight="SemiBold"
@@ -74,8 +64,19 @@
               </StackPanel>
             </StackPanel>
           </Border>
-          <TextBlock Text="v0.1.0 · MIT · Sumber Terbuka" Classes="caption" Margin="4,0,0,0" />
+          <Border Height="1" Background="{StaticResource Slate200}" Margin="2,8,2,4" />
+          <TextBlock Classes="section" Text="LAINNYA" Margin="12,2,0,2" />
+          <Button Classes="nav" Classes.active="{Binding IsAboutPage}" Command="{Binding GoAboutCommand}">
+            <StackPanel Orientation="Horizontal" Spacing="12">
+              <Border Classes="nav-icon" Classes.active="{Binding IsAboutPage}">
+                <TextBlock Classes="nav-icon-text" Classes.active="{Binding IsAboutPage}" Text="i" />
+              </Border>
+              <TextBlock Text="Informasi" VerticalAlignment="Center" />
+            </StackPanel>
+          </Button>
         </StackPanel>
+
+        <TextBlock Grid.Row="3" Text="v0.1.0 · MIT · Sumber Terbuka" Classes="caption" Margin="4,0,0,0" />
       </Grid>
     </Border>
 
