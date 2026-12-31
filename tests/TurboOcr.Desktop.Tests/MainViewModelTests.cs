@@ -1,0 +1,538 @@
+using TurboOcr.Desktop.Application;
+using TurboOcr.Desktop.Application.Ports;
+using TurboOcr.Desktop.Domain;
+using TurboOcr.Desktop.ViewModels;
+using Xunit;
+
+namespace TurboOcr.Desktop.Tests;
+
+public class MainViewModelTests : IDisposable
+{
+    readonly string _root = Path.Combine(Path.GetTempPath(), $"turbo-ocr-vm-{Guid.NewGuid():N}");
+    readonly string _input;
+    readonly string _output;
+
+    public MainViewModelTests()
+    {
+        _input = Path.Combine(_root, "in");
+        _output = Path.Combine(_root, "out");
+        Directory.CreateDirectory(_input);
+    }
+
+    public void Dispose()
+    {
+        try { Directory.Delete(_root, recursive: true); } catch { }
+    }
+
+    void AddPdf(string name = "a.pdf") => File.WriteAllText(Path.Combine(_input, name), "%PDF-1.4\n<< /Type /Page >>\n");
+
+    sealed class VmFakeProvider : ICloudProvider
+    {
+        public VmFakeProvider(string key, string display, params ComputeOption[] options)
+        {
+            Key = key;
+            DisplayName = display;
+            ComputeOptions = options.Length > 0 ? options : new[]
+            {
+                new ComputeOption { Key = "sm120-5090", Title = "RTX 5090", PricePerHour = 0.37, DefaultConcurrency = 12 },
+                new ComputeOption { Key = "sm89-4090", Title = "RTX 4090", PricePerHour = 0.25, DefaultConcurrency = 12 },
+            };
+        }
+        public string Key { get; }
+        public string DisplayName { get; }
+        public bool BillsFromRequestStart => true;
+        public IReadOnlyList<ComputeOption> ComputeOptions { get; }
+        public int CreateCalls { get; private set; }
+        public List<WorkspaceSpec> Specs { get; } = new();
+        public List<string> Terminated { get; } = new();
+        public List<string> Stopped { get; } = new();
+
+        public Task ValidateCredentialsAsync(ProviderCredential credential, CancellationToken ct = default) => Task.CompletedTask;
+
+        public Task<CloudWorkspace> CreateWorkspaceAsync(ProviderCredential credential, WorkspaceSpec spec, CancellationToken ct = default)
+        {
+            CreateCalls++;
+            Specs.Add(spec);
+            return Task.FromResult(new CloudWorkspace
+            {
+                Id = "box-1",
+                Name = spec.Name,
+                ProviderKey = Key,
+                Status = WorkspaceStatus.Running,
+                ProxyBaseUrl = "https://box.example",
+                Image = spec.Image,
+                ComputeOptionKey = spec.ComputeOptionKey,
+            });
+        }
+
+        public Task<CloudWorkspace?> GetWorkspaceAsync(ProviderCredential credential, string workspaceId, CancellationToken ct = default) =>
+            Task.FromResult<CloudWorkspace?>(new CloudWorkspace
+            {
+                Id = workspaceId, ProviderKey = Key, Status = WorkspaceStatus.Running, ProxyBaseUrl = "https://box.example",
+            });
+        public Task StartWorkspaceAsync(ProviderCredential credential, string workspaceId, CancellationToken ct = default) => Task.CompletedTask;
+        public Task StopWorkspaceAsync(ProviderCredential credential, string workspaceId, CancellationToken ct = default)
+        {
+            Stopped.Add(workspaceId);
+            return Task.CompletedTask;
+        }
+        public Task TerminateWorkspaceAsync(ProviderCredential credential, string workspaceId, CancellationToken ct = default)
+        {
+            Terminated.Add(workspaceId);
+            return Task.CompletedTask;
+        }
+        public Dictionary<string, string> BuildEnvironment(string boxApiKey) => new() { ["TURBOOCR_API_KEY"] = boxApiKey };
+        public Dictionary<string, string> BuildProxyHeaders(ProviderCredential credential) => new();
+    }
+
+    sealed class VmFakeClient : ITurboOcrClient
+    {
+        public Func<CancellationToken, Task<bool>>? ReadyHandler { get; set; }
+        public TaskCompletionSource ReadyCalled { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        public Func<string, int, CancellationToken, Task<OcrJsonResult>>? JsonHandler { get; set; }
+        public Func<string, int, CancellationToken, Task<OcrMarkdownResult>>? MarkdownHandler { get; set; }
+
+        public Task<bool> CheckLiveAsync(CancellationToken ct = default) => Task.FromResult(true);
+
+        public async Task<bool> CheckReadyAsync(CancellationToken ct = default)
+        {
+            ReadyCalled.TrySetResult();
+            if (ReadyHandler != null) return await ReadyHandler(ct);
+            return true;
+        }
+
+        public Task<OcrJsonResult> RecognizeJsonAsync(string pdfPath, int dpi, CancellationToken ct = default) =>
+            JsonHandler != null
+                ? JsonHandler(pdfPath, dpi, ct)
+                : Task.FromResult(new OcrJsonResult("{\"pages\":[{\"tables\":[{\"html\":\"<table></table>\"}]}]}", 1, 1, 1));
+
+        public Task<OcrMarkdownResult> RecognizeMarkdownAsync(string pdfPath, int dpi, CancellationToken ct = default) =>
+            MarkdownHandler != null
+                ? MarkdownHandler(pdfPath, dpi, ct)
+                : Task.FromResult(new OcrMarkdownResult("<table></table>\n", new[] { "<table></table>" }, 1, 1));
+    }
+
+    sealed class VmFakeFactory : ITurboOcrClientFactory
+    {
+        public VmFakeClient Client { get; } = new();
+        public List<(string BaseUrl, string ApiKey)> Created { get; } = new();
+        public ITurboOcrClient Create(string baseUrl, string apiKey, IReadOnlyDictionary<string, string>? extraHeaders = null)
+        {
+            Created.Add((baseUrl, apiKey));
+            return Client;
+        }
+    }
+
+    sealed class VmFakePicker : IFolderPicker
+    {
+        public Queue<string?> Results { get; } = new();
+        public Task<string?> PickFolderAsync(string title, string? initialDirectory = null) =>
+            Task.FromResult(Results.Count > 0 ? Results.Dequeue() : null);
+    }
+
+    sealed class VmFakeTagService : IImageTagService
+    {
+        public Func<Task<ImageTagCatalog>> Handler { get; set; } = () => Task.FromResult(new ImageTagCatalog
+        {
+            Tags = new[]
+            {
+                new ImageTagInfo { Name = "v1.0.4", IsRecommended = true },
+                new ImageTagInfo { Name = "v1.0.3" },
+            },
+        });
+        public Task<ImageTagCatalog> GetTagsAsync(CancellationToken ct = default) => Handler();
+    }
+
+    sealed class VmFakeStore : ISettingsStore
+    {
+        public AppSettings Initial { get; set; } = new();
+        public AppSettings? Saved { get; private set; }
+        public AppSettings Load() => Initial;
+        public void Save(AppSettings settings) => Saved = settings;
+    }
+
+    static (MainViewModel Vm, VmFakeProvider Salad, VmFakeProvider RunPod, VmFakeFactory Factory, VmFakePicker Picker, VmFakeTagService Tags, VmFakeStore Store) CreateVm(
+        AppSettings? settings = null, Action<VmFakeClient>? configureClient = null)
+    {
+        var salad = new VmFakeProvider("salad", "SaladCloud");
+        var runpod = new VmFakeProvider("runpod", "RunPod");
+        var factory = new VmFakeFactory();
+        configureClient?.Invoke(factory.Client);
+        var picker = new VmFakePicker();
+        var tags = new VmFakeTagService();
+        var store = new VmFakeStore { Initial = settings ?? new AppSettings() };
+        var jobService = new OcrJobService(factory, (_, _) => Task.CompletedTask);
+        var vm = new MainViewModel(store, new ICloudProvider[] { salad, runpod }, tags, picker, jobService);
+        return (vm, salad, runpod, factory, picker, tags, store);
+    }
+
+    static void FillValidSalad(MainViewModel vm, string input, string output)
+    {
+        vm.SaladApiKey = "salad-key";
+        vm.SaladOrganization = "my-org";
+        vm.SaladProject = "default";
+        vm.InputDirectory = input;
+        vm.OutputDirectory = output;
+    }
+
+    [Fact]
+    public void Constructor_LoadsSettingsAndFallbackTags()
+    {
+        var settings = new AppSettings
+        {
+            ProviderKey = "runpod",
+            RunPodApiKey = "rp-key",
+            ImageTag = "v1.0.3",
+            ComputeOptionKey = "sm89-4090",
+            InputDirectory = _input,
+            OutputDirectory = _output,
+            IncludeSubfolders = true,
+            OutputFormat = "markdown",
+            Dpi = 150,
+            Concurrency = 8,
+        };
+
+        var (vm, _, _, _, _, _, _) = CreateVm(settings);
+
+        Assert.Equal("runpod", vm.SelectedProvider.Provider.Key);
+        Assert.True(vm.IsRunPodSelected);
+        Assert.False(vm.IsSaladSelected);
+        Assert.Equal("rp-key", vm.RunPodApiKey);
+        Assert.Equal("sm89-4090", vm.SelectedComputeOption!.Key);
+        Assert.Equal("v1.0.4", vm.ImageTags[0].Name);
+        Assert.Equal("v1.0.4", vm.SelectedImageTag!.Name); // fallback belum punya v1.0.3
+        Assert.Contains("bawaan", vm.ImageTagStatus);
+        Assert.Equal(OutputFormat.Markdown, vm.SelectedFormat);
+        Assert.True(vm.IsFormatMarkdown);
+        Assert.False(vm.IsFormatJson);
+        Assert.False(vm.IsFormatBoth);
+        Assert.Equal(_input, vm.InputDirectory);
+        Assert.Equal(_output, vm.OutputDirectory);
+        Assert.True(vm.IncludeSubfolders);
+        Assert.Equal("150", vm.DpiText);
+        Assert.Equal("8", vm.ConcurrencyText);
+    }
+
+    [Fact]
+    public void ProviderSwitch_UpdatesVisibilityAndComputeOptions()
+    {
+        var (vm, _, runpod, _, _, _, _) = CreateVm();
+        Assert.True(vm.IsSaladSelected);
+
+        vm.SelectedProvider = vm.Providers.Single(p => p.Provider.Key == "runpod");
+
+        Assert.False(vm.IsSaladSelected);
+        Assert.True(vm.IsRunPodSelected);
+        Assert.Same(runpod, vm.SelectedProvider.Provider);
+        Assert.Contains(vm.ComputeOptions, o => o.Key == "sm89-4090");
+        Assert.Contains("$0.37/jam", vm.ComputePriceText);
+    }
+
+    [Fact]
+    public async Task BrowseCommands_UseFolderPicker()
+    {
+        var (vm, _, _, _, picker, _, _) = CreateVm();
+        picker.Results.Enqueue(_input);
+        picker.Results.Enqueue(_output);
+
+        await vm.BrowseInputCommand.ExecuteAsync(null);
+        await vm.BrowseOutputCommand.ExecuteAsync(null);
+
+        Assert.Equal(_input, vm.InputDirectory);
+        Assert.Equal(_output, vm.OutputDirectory);
+    }
+
+    [Fact]
+    public async Task RefreshTags_UpdatesListAndKeepsSavedPreferredTagWhenAvailable()
+    {
+        var settings = new AppSettings { ImageTag = "v1.0.3" };
+        var (vm, _, _, _, _, tags, _) = CreateVm(settings);
+        tags.Handler = () => Task.FromResult(new ImageTagCatalog
+        {
+            Tags = new[]
+            {
+                new ImageTagInfo { Name = "v1.0.4", IsRecommended = true },
+                new ImageTagInfo { Name = "v1.0.3" },
+            },
+        });
+
+        await vm.RefreshTagsCommand.ExecuteAsync(null);
+
+        Assert.Equal(2, vm.ImageTags.Count);
+        Assert.Equal("v1.0.3", vm.SelectedImageTag!.Name);
+        Assert.Contains("diperbarui", vm.ImageTagStatus);
+    }
+
+    [Fact]
+    public async Task RefreshTags_Failure_ShowsFallbackStatus()
+    {
+        var (vm, _, _, _, _, tags, _) = CreateVm();
+        tags.Handler = () => throw new HttpRequestException("offline");
+
+        await vm.RefreshTagsCommand.ExecuteAsync(null);
+
+        Assert.Contains("Gagal", vm.ImageTagStatus);
+        Assert.Contains("v1.0.4", vm.ImageTags.Select(t => t.Name));
+        Assert.Equal("v1.0.4", vm.SelectedImageTag!.Name);
+    }
+
+    [Fact]
+    public async Task RefreshTags_FallbackCatalog_ShowsErrorStatus()
+    {
+        var (vm, _, _, _, _, tags, _) = CreateVm();
+        tags.Handler = () => Task.FromResult(new ImageTagCatalog
+        {
+            Tags = ImageCatalog.FallbackTags,
+            UsedFallback = true,
+            Error = "Docker Hub HTTP 429",
+        });
+
+        await vm.RefreshTagsCommand.ExecuteAsync(null);
+
+        Assert.Contains("Gagal", vm.ImageTagStatus);
+        Assert.Contains("429", vm.ImageTagStatus);
+    }
+
+    [Fact]
+    public async Task FormatRadioProperties_AreMutuallyExclusive()
+    {
+        var (vm, _, _, _, _, _, _) = CreateVm();
+        Assert.True(vm.IsFormatBoth);
+
+        vm.IsFormatJson = true;
+        Assert.Equal(OutputFormat.Json, vm.SelectedFormat);
+        Assert.True(vm.IsFormatJson);
+        Assert.False(vm.IsFormatMarkdown);
+        Assert.False(vm.IsFormatBoth);
+
+        vm.IsFormatMarkdown = true;
+        Assert.Equal(OutputFormat.Markdown, vm.SelectedFormat);
+        Assert.False(vm.IsFormatJson);
+        Assert.True(vm.IsFormatMarkdown);
+        Assert.False(vm.IsFormatBoth);
+
+        vm.IsFormatBoth = true;
+        Assert.Equal(OutputFormat.Both, vm.SelectedFormat);
+        Assert.True(vm.IsFormatBoth);
+    }
+
+    [Fact]
+    public async Task StartCommand_MissingApiKey_SetsErrorAndDoesNotCreateBox()
+    {
+        var (vm, salad, _, _, _, _, _) = CreateVm();
+        vm.InputDirectory = _input;
+        vm.OutputDirectory = _output;
+
+        await vm.StartOcrCommand.ExecuteAsync(null);
+
+        Assert.True(vm.HasError);
+        Assert.Contains("API key", vm.ErrorMessage);
+        Assert.Equal(0, salad.CreateCalls);
+    }
+
+    [Fact]
+    public async Task StartCommand_MissingFoldersAndInvalidNumbers_SetErrors()
+    {
+        var (vm, salad, _, _, _, _, _) = CreateVm();
+        vm.SaladApiKey = "k";
+        vm.SaladOrganization = "org";
+
+        await vm.StartOcrCommand.ExecuteAsync(null);
+        Assert.Contains("Folder input", vm.ErrorMessage);
+
+        vm.InputDirectory = _input;
+        await vm.StartOcrCommand.ExecuteAsync(null);
+        Assert.Contains("Folder hasil", vm.ErrorMessage);
+
+        vm.OutputDirectory = _output;
+        vm.DpiText = "abc";
+        await vm.StartOcrCommand.ExecuteAsync(null);
+        Assert.Contains("DPI", vm.ErrorMessage);
+
+        vm.DpiText = "120";
+        vm.ConcurrencyText = "99";
+        await vm.StartOcrCommand.ExecuteAsync(null);
+        Assert.Contains("Concurrency", vm.ErrorMessage);
+
+        vm.ConcurrencyText = "12";
+        vm.SaladCountryCodes = "USA";
+        await vm.StartOcrCommand.ExecuteAsync(null);
+        Assert.Contains("tidak valid", vm.ErrorMessage);
+
+        Assert.Equal(0, salad.CreateCalls);
+    }
+
+    [Fact]
+    public async Task StartCommand_MissingSaladOrganization_SetsError()
+    {
+        var (vm, salad, _, _, _, _, _) = CreateVm();
+        vm.SaladApiKey = "k";
+        vm.InputDirectory = _input;
+        vm.OutputDirectory = _output;
+
+        await vm.StartOcrCommand.ExecuteAsync(null);
+
+        Assert.Contains("Organization", vm.ErrorMessage);
+        Assert.Equal(0, salad.CreateCalls);
+    }
+
+    [Fact]
+    public async Task StartCommand_Success_UpdatesSummaryProgressSavesSettingsAndAutoStops()
+    {
+        AddPdf();
+        var (vm, salad, _, factory, _, _, store) = CreateVm();
+        FillValidSalad(vm, _input, _output);
+        vm.ConcurrencyText = "4";
+        vm.DpiText = "150";
+        vm.IsFormatJson = true;
+        vm.SelectedImageTag = vm.ImageTags[0];
+
+        await vm.StartOcrCommand.ExecuteAsync(null);
+
+        Assert.False(vm.IsRunning);
+        Assert.False(vm.HasError);
+        Assert.Equal("box-1", Assert.Single(salad.Terminated));
+        Assert.Equal("https://box.example", factory.Created.Single().BaseUrl);
+        Assert.Equal(64, salad.Specs.Single().Environment["TURBOOCR_API_KEY"].Length);
+        Assert.Equal(OutputFormat.Json, vm.SelectedFormat);
+        Assert.Equal("Hasil: 1 file · 1 halaman · 1 halaman bertabel · 0 gagal", vm.SummaryText);
+        Assert.Contains("Estimasi biaya", vm.SummaryDetailText);
+        Assert.Contains("Selesai", vm.PhaseText);
+        Assert.StartsWith("1/1 file · 1/1 halaman", vm.ProgressText);
+        Assert.True(vm.HasSummary);
+        Assert.False(vm.HasWarnings);
+        Assert.True(File.Exists(Path.Combine(_output, "json", "a.json")));
+        Assert.NotNull(store.Saved);
+        Assert.Equal("salad-key", store.Saved!.SaladApiKey);
+        Assert.Equal("json", store.Saved.OutputFormat);
+        Assert.Equal(150, store.Saved.Dpi);
+        Assert.Equal(4, store.Saved.Concurrency);
+        Assert.Equal("v1.0.4", store.Saved.ImageTag);
+    }
+
+    [Fact]
+    public async Task StartCommand_ZeroTableFile_ShowsWarning()
+    {
+        AddPdf();
+        var (vm, _, _, factory, _, _, _) = CreateVm();
+        factory.Client.JsonHandler = (_, _, _) => Task.FromResult(new OcrJsonResult("{\"pages\":[{\"tables\":[]}]}", 1, 0, 0));
+        FillValidSalad(vm, _input, _output);
+        vm.IsFormatJson = true;
+
+        await vm.StartOcrCommand.ExecuteAsync(null);
+
+        Assert.Equal("Hasil: 1 file · 1 halaman · 0 halaman bertabel · 0 gagal", vm.SummaryText);
+        Assert.True(vm.HasWarnings);
+        Assert.Contains(vm.Warnings, w => w.Contains("0 tabel") && w.Contains("a.pdf"));
+    }
+
+    [Fact]
+    public async Task StartCommand_FileFailure_ShowsFailureWarning()
+    {
+        AddPdf();
+        var (vm, _, _, factory, _, _, _) = CreateVm();
+        factory.Client.JsonHandler = (_, _, _) => throw new OcrBoxException(500, "boom");
+        FillValidSalad(vm, _input, _output);
+        vm.IsFormatJson = true;
+
+        await vm.StartOcrCommand.ExecuteAsync(null);
+
+        Assert.Equal("Hasil: 1 file · 0 halaman · 0 halaman bertabel · 1 gagal", vm.SummaryText);
+        Assert.True(vm.HasWarnings);
+        Assert.Contains(vm.Warnings, w => w.Contains("Gagal") && w.Contains("a.pdf"));
+    }
+
+    [Fact]
+    public async Task CancelCommand_CancelsRunningJobAndWaitsForAutoStop()
+    {
+        AddPdf();
+        var readyStarted = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var (vm, salad, _, _, _, _, _) = CreateVm(configureClient: client =>
+        {
+            client.ReadyHandler = async ct =>
+            {
+                readyStarted.TrySetResult();
+                await Task.Delay(Timeout.Infinite, ct);
+                return true;
+            };
+        });
+        FillValidSalad(vm, _input, _output);
+
+        var startTask = vm.StartOcrCommand.ExecuteAsync(null);
+        await readyStarted.Task;
+        Assert.True(vm.IsRunning);
+
+        vm.CancelCommand.Execute(null);
+        await startTask;
+
+        Assert.False(vm.IsRunning);
+        Assert.Equal("box-1", Assert.Single(salad.Terminated));
+        Assert.Contains("Dibatalkan", vm.PhaseText);
+        Assert.Contains(vm.Warnings, w => w.Contains("dibatalkan", StringComparison.OrdinalIgnoreCase));
+    }
+
+    [Fact]
+    public async Task ShutdownAsync_CancelsActiveJobAndSavesSettings()
+    {
+        AddPdf();
+        var readyStarted = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var (vm, salad, _, _, _, _, store) = CreateVm(configureClient: client =>
+        {
+            client.ReadyHandler = async ct =>
+            {
+                readyStarted.TrySetResult();
+                await Task.Delay(Timeout.Infinite, ct);
+                return true;
+            };
+        });
+        FillValidSalad(vm, _input, _output);
+        var startTask = vm.StartOcrCommand.ExecuteAsync(null);
+        await readyStarted.Task;
+
+        var clean = await vm.ShutdownAsync(TimeSpan.FromSeconds(5));
+        await startTask;
+
+        Assert.True(clean);
+        Assert.False(vm.IsRunning);
+        Assert.Equal("box-1", Assert.Single(salad.Terminated));
+        Assert.NotNull(store.Saved);
+        Assert.Equal("salad-key", store.Saved!.SaladApiKey);
+    }
+
+    [Fact]
+    public async Task ShutdownAsync_WhenIdle_SavesSettingsAndReturnsTrue()
+    {
+        var (vm, _, _, _, _, _, store) = CreateVm();
+
+        var clean = await vm.ShutdownAsync(TimeSpan.FromSeconds(1));
+
+        Assert.True(clean);
+        Assert.NotNull(store.Saved);
+        Assert.Equal("v1.0.4", store.Saved!.ImageTag);
+    }
+
+    [Fact]
+    public async Task SelectingImageTag_UpdatesWarningAndImageRef()
+    {
+        var (vm, _, _, _, _, tags, _) = CreateVm();
+        tags.Handler = () => Task.FromResult(new ImageTagCatalog
+        {
+            Tags = new[]
+            {
+                new ImageTagInfo { Name = "v1.0.4", IsRecommended = true },
+                new ImageTagInfo { Name = "v1.0.0", Warning = "Tag v1.0.0 dikenal bermasalah." },
+            },
+        });
+        await vm.RefreshTagsCommand.ExecuteAsync(null);
+
+        vm.SelectedImageTag = vm.ImageTags.Single(t => t.Name == "v1.0.0");
+
+        Assert.True(vm.HasImageTagWarning);
+        Assert.Contains("v1.0.0", vm.ImageTagWarning);
+        Assert.Equal("kapteng/dtractor-turboocr:v1.0.0", vm.SelectedImageRef);
+
+        vm.SelectedImageTag = vm.ImageTags.Single(t => t.Name == "v1.0.4");
+        Assert.False(vm.HasImageTagWarning);
+        Assert.Equal("kapteng/dtractor-turboocr:v1.0.4", vm.SelectedImageRef);
+    }
+}
