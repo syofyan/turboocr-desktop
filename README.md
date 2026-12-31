@@ -119,9 +119,15 @@ Build release lokal:
 ./scripts/release.sh --clean               # bersihkan dist/ lebih dahulu
 ```
 
-Versi aplikasi dibaca dari metadata build (`-p:Version`). Script lokal mengambil versi dari `--version` atau tag git `v*` terakhir; workflow release mengambil versi dari tag `v*` yang di-push.
+## Alur perubahan dan rilis
 
-CI (`.github/workflows/build.yml`) tidak berjalan otomatis saat push ke `main`. CI dapat dijalankan manual (`workflow_dispatch`) atau melalui pull request. Workflow release (`.github/workflows/release.yml`) membangun artefak macOS/Windows/Linux dan mengunggahnya ke GitHub Releases saat tag `v*` di-push.
+1. Buat branch baru dari `main` untuk setiap perubahan.
+2. Buka Pull Request ke `main`; workflow `build.yml` menjalankan build dan test.
+3. Merge setelah semua pemeriksaan lulus.
+4. Rilis versi baru melalui **GitHub → Actions → Release → Run workflow**, lalu pilih `patch`, `minor`, atau `major`. Workflow akan menaikkan `<Version>` di csproj, membuat commit `chore(release): vX.Y.Z`, membuat tag, menjalankan test, membangun 4 platform, dan menerbitkan GitHub Release beserta `SHA256SUMS.txt`.
+5. Alternatif manual: push tag `vX.Y.Z`; workflow release tetap berjalan dengan urutan yang sama tanpa commit versi otomatis.
+
+CI (`build.yml`) tidak berjalan otomatis saat push ke `main`; CI berjalan pada Pull Request atau manual (`workflow_dispatch`).
 
 ## Kredit & atribusi
 

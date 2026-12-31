@@ -4,16 +4,126 @@ on:
   push:
     tags:
       - 'v*'
+  workflow_dispatch:
+    inputs:
+      bump:
+        description: 'Jenis kenaikan versi'
+        required: true
+        default: patch
+        type: choice
+        options:
+          - patch
+          - minor
+          - major
 
 permissions:
   contents: write
 
+concurrency:
+  group: release-${{ github.repository }}
+  cancel-in-progress: false
+
 jobs:
-  test:
-    name: Build & test
+  meta:
+    name: Tentukan versi
+    runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.v.outputs.version }}
+      tag: ${{ steps.v.outputs.tag }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ github.event_name == 'workflow_dispatch' && 'main' || github.ref }}
+          fetch-depth: 0
+
+      - name: Hitung versi rilis
+        id: v
+        shell: bash
+        run: |
+          set -euo pipefail
+          if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
+            BUMP="${{ inputs.bump }}"
+            LATEST="$(git tag --list 'v*' --sort=-v:refname | grep -E '^v[0-9]+\.[0-9]+\.[0-9]+$' | head -1 || true)"
+            BASE="${LATEST#v}"
+            if [ -z "$BASE" ]; then BASE="0.0.0"; fi
+            if ! [[ "$BASE" =~ ^([0-9]+)\.([0-9]+)\.([0-9]+)$ ]]; then
+              echo "Tag terakhir tidak valid: '$LATEST'" >&2
+              exit 1
+            fi
+            MAJOR="${BASH_REMATCH[1]}"
+            MINOR="${BASH_REMATCH[2]}"
+            PATCH="${BASH_REMATCH[3]}"
+            case "$BUMP" in
+              major) MAJOR=$((MAJOR + 1)); MINOR=0; PATCH=0 ;;
+              minor) MINOR=$((MINOR + 1)); PATCH=0 ;;
+              patch) PATCH=$((PATCH + 1)) ;;
+              *) echo "Input bump tidak valid: $BUMP" >&2; exit 1 ;;
+            esac
+            VERSION="$MAJOR.$MINOR.$PATCH"
+            TAG="v$VERSION"
+            if git rev-parse -q --verify "refs/tags/$TAG" >/dev/null; then
+              echo "Tag $TAG sudah ada" >&2
+              exit 1
+            fi
+          else
+            TAG="${GITHUB_REF_NAME}"
+            VERSION="${TAG#v}"
+            if ! [[ "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+([-.+][0-9A-Za-z.-]+)?$ ]]; then
+              echo "Tag rilis tidak valid: $TAG" >&2
+              exit 1
+            fi
+          fi
+          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
+          echo "tag=$TAG" >> "$GITHUB_OUTPUT"
+          echo "Rilis: $TAG ($VERSION)"
+
+  prepare:
+    name: Bump versi dan tag
+    needs: meta
+    if: github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
+        with:
+          ref: main
+          fetch-depth: 0
+
+      - name: Update csproj, commit, dan push tag
+        env:
+          VERSION: ${{ needs.meta.outputs.version }}
+          TAG: ${{ needs.meta.outputs.tag }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          python3 - "$VERSION" <<'PY'
+          import re
+          import sys
+          from pathlib import Path
+          version = sys.argv[1]
+          path = Path("src/TurboOcr.Desktop/TurboOcr.Desktop.csproj")
+          text = path.read_text(encoding="utf-8")
+          updated, count = re.subn(r"<Version>[^<]*</Version>", f"<Version>{version}</Version>", text, count=1)
+          if count != 1:
+              raise SystemExit("Tag <Version> tidak ditemukan di csproj")
+          path.write_text(updated, encoding="utf-8")
+          PY
+          git add src/TurboOcr.Desktop/TurboOcr.Desktop.csproj
+          git commit -m "chore(release): $TAG"
+          git tag -a "$TAG" -m "TurboOCR Desktop $TAG"
+          git push origin HEAD:main
+          git push origin "$TAG"
+
+  test:
+    name: Build & test
+    needs: [meta, prepare]
+    if: ${{ always() && needs.meta.result == 'success' && (needs.prepare.result == 'success' || needs.prepare.result == 'skipped') }}
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ needs.meta.outputs.tag }}
 
       - name: Setup .NET
         uses: actions/setup-dotnet@v6
@@ -31,7 +141,8 @@ jobs:
 
   publish:
     name: Publish ${{ matrix.rid }}
-    needs: test
+    needs: [meta, prepare, test]
+    if: ${{ always() && needs.test.result == 'success' }}
     runs-on: ${{ matrix.os }}
     strategy:
       fail-fast: false
@@ -49,8 +160,12 @@ jobs:
           - os: macos-latest
             rid: osx-x64
             archive: tar.gz
+    env:
+      VERSION: ${{ needs.meta.outputs.version }}
     steps:
       - uses: actions/checkout@v7
+        with:
+          ref: ${{ needs.meta.outputs.tag }}
 
       - name: Setup .NET
         uses: actions/setup-dotnet@v6
@@ -60,7 +175,7 @@ jobs:
       - name: Publish self-contained
         shell: bash
         run: |
-          VERSION="${GITHUB_REF_NAME#v}"
+          set -euo pipefail
           dotnet publish src/TurboOcr.Desktop/TurboOcr.Desktop.csproj \
             -c Release -r "${{ matrix.rid }}" --self-contained true \
             -p:PublishSingleFile=false \
@@ -71,11 +186,11 @@ jobs:
       - name: Archive
         shell: bash
         run: |
+          set -euo pipefail
           mkdir -p dist
           if [ "${{ matrix.archive }}" = "zip" ]; then
             (cd publish && 7z a "../dist/turboocr-desktop-${{ matrix.rid }}.zip" "${{ matrix.rid }}")
           elif [[ "${{ matrix.rid }}" == osx-* ]]; then
-            VERSION="${GITHUB_REF_NAME#v}"
             PLIST_VERSION="${VERSION%%-*}"
             PLIST_VERSION="${PLIST_VERSION%%+*}"
             if ! [[ "$PLIST_VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
@@ -119,7 +234,8 @@ jobs:
 
   release:
     name: Create GitHub Release
-    needs: publish
+    needs: [meta, publish]
+    if: ${{ always() && needs.publish.result == 'success' }}
     runs-on: ubuntu-latest
     steps:
       - name: Download build artifacts
@@ -138,6 +254,9 @@ jobs:
       - name: Publish release
         uses: softprops/action-gh-release@v3
         with:
+          tag_name: ${{ needs.meta.outputs.tag }}
+          name: ${{ needs.meta.outputs.tag }}
+          target_commitish: ${{ needs.meta.outputs.tag }}
           files: dist/*
           generate_release_notes: true
           fail_on_unmatched_files: true
