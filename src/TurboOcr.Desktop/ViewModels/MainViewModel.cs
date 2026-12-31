@@ -276,7 +276,7 @@ public sealed partial class MainViewModel : ObservableObject
         AppPage.Provider => "Provider dan GPU",
         AppPage.Image => "Image TurboOCR",
         AppPage.About => "Tentang dan Kredit",
-        _ => "Ekstraksi",
+        _ => "Proses OCR",
     };
 
     public string CurrentPageSubtitle => CurrentPage switch
