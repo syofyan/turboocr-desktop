@@ -146,26 +146,32 @@
 
                 <Grid ColumnDefinitions="*,*,*" ColumnSpacing="12" Margin="0,4,0,0">
                   <Border Classes="option-card" Classes.selected="{Binding IsFormatJson}">
-                    <RadioButton GroupName="format" Classes="option-radio" IsChecked="{Binding IsFormatJson, Mode=TwoWay}" IsEnabled="{Binding IsNotRunning}">
-                      <StackPanel Spacing="5">
-                        <TextBlock Text="JSON" FontSize="13" FontWeight="SemiBold" Foreground="{StaticResource Slate900}" />
-                        <TextBlock Text="Teks + layout + tabel HTML" Classes="caption" TextWrapping="Wrap" />
+                    <RadioButton GroupName="format" Classes="option-radio" IsChecked="{Binding IsFormatJson, Mode=TwoWay}"
+                                 IsEnabled="{Binding IsNotRunning}" VerticalAlignment="Center">
+                      <StackPanel Spacing="6" Margin="12,0,0,0" VerticalAlignment="Center">
+                        <TextBlock Text="JSON" FontSize="14" FontWeight="SemiBold" Foreground="{StaticResource Slate900}" />
+                        <TextBlock Text="Teks + layout + tabel HTML" FontSize="12" Foreground="{StaticResource Slate500}"
+                                   TextWrapping="Wrap" LineHeight="17" />
                       </StackPanel>
                     </RadioButton>
                   </Border>
                   <Border Grid.Column="1" Classes="option-card" Classes.selected="{Binding IsFormatMarkdown}">
-                    <RadioButton GroupName="format" Classes="option-radio" IsChecked="{Binding IsFormatMarkdown, Mode=TwoWay}" IsEnabled="{Binding IsNotRunning}">
-                      <StackPanel Spacing="5">
-                        <TextBlock Text="Markdown" FontSize="13" FontWeight="SemiBold" Foreground="{StaticResource Slate900}" />
-                        <TextBlock Text="Tabel HTML langsung dari server" Classes="caption" TextWrapping="Wrap" />
+                    <RadioButton GroupName="format" Classes="option-radio" IsChecked="{Binding IsFormatMarkdown, Mode=TwoWay}"
+                                 IsEnabled="{Binding IsNotRunning}" VerticalAlignment="Center">
+                      <StackPanel Spacing="6" Margin="12,0,0,0" VerticalAlignment="Center">
+                        <TextBlock Text="Markdown" FontSize="14" FontWeight="SemiBold" Foreground="{StaticResource Slate900}" />
+                        <TextBlock Text="Tabel HTML langsung dari server" FontSize="12" Foreground="{StaticResource Slate500}"
+                                   TextWrapping="Wrap" LineHeight="17" />
                       </StackPanel>
                     </RadioButton>
                   </Border>
                   <Border Grid.Column="2" Classes="option-card" Classes.selected="{Binding IsFormatBoth}">
-                    <RadioButton GroupName="format" Classes="option-radio" IsChecked="{Binding IsFormatBoth, Mode=TwoWay}" IsEnabled="{Binding IsNotRunning}">
-                      <StackPanel Spacing="5">
-                        <TextBlock Text="Keduanya" FontSize="13" FontWeight="SemiBold" Foreground="{StaticResource Slate900}" />
-                        <TextBlock Text="2 request per PDF, paling lengkap" Classes="caption" TextWrapping="Wrap" />
+                    <RadioButton GroupName="format" Classes="option-radio" IsChecked="{Binding IsFormatBoth, Mode=TwoWay}"
+                                 IsEnabled="{Binding IsNotRunning}" VerticalAlignment="Center">
+                      <StackPanel Spacing="6" Margin="12,0,0,0" VerticalAlignment="Center">
+                        <TextBlock Text="Keduanya" FontSize="14" FontWeight="SemiBold" Foreground="{StaticResource Slate900}" />
+                        <TextBlock Text="2 request per PDF, paling lengkap" FontSize="12" Foreground="{StaticResource Slate500}"
+                                   TextWrapping="Wrap" LineHeight="17" />
                       </StackPanel>
                     </RadioButton>
                   </Border>

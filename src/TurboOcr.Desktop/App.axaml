@@ -80,7 +80,8 @@
       <Setter Property="BorderBrush" Value="{StaticResource Slate200}" />
       <Setter Property="BorderThickness" Value="1" />
       <Setter Property="CornerRadius" Value="12" />
-      <Setter Property="Padding" Value="16,14" />
+      <Setter Property="Padding" Value="18,16" />
+      <Setter Property="MinHeight" Value="80" />
     </Style>
     <Style Selector="Border.option-card.selected">
       <Setter Property="Background" Value="{StaticResource PrimarySoft}" />
