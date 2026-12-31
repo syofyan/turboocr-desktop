@@ -548,7 +548,7 @@ public class MainViewModelTests : IDisposable
         Assert.Equal(AppPage.Extract, vm.CurrentPage);
         Assert.True(vm.IsExtractPage);
         Assert.False(vm.IsProviderPage);
-        Assert.Contains("Ekstraksi", vm.CurrentPageTitle);
+        Assert.Contains("Proses OCR", vm.CurrentPageTitle);
 
         vm.GoProviderCommand.Execute(null);
         Assert.True(vm.IsProviderPage);

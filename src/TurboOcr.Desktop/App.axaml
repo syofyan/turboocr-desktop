@@ -186,27 +186,32 @@
     </Style>
 
     <Style Selector="Button.nav">
-      <Setter Property="Background" Value="Transparent" />
-      <Setter Property="BorderThickness" Value="0" />
+      <Setter Property="Background" Value="White" />
+      <Setter Property="BorderBrush" Value="{StaticResource Slate200}" />
+      <Setter Property="BorderThickness" Value="1" />
       <Setter Property="Foreground" Value="{StaticResource Slate600}" />
+      <Setter Property="HorizontalAlignment" Value="Stretch" />
       <Setter Property="HorizontalContentAlignment" Value="Left" />
       <Setter Property="VerticalContentAlignment" Value="Center" />
-      <Setter Property="Padding" Value="12,12" />
+      <Setter Property="Padding" Value="12,11" />
       <Setter Property="MinHeight" Value="44" />
       <Setter Property="CornerRadius" Value="10" />
       <Setter Property="FontWeight" Value="Medium" />
     </Style>
     <Style Selector="Button.nav:pointerover /template/ ContentPresenter">
-      <Setter Property="Background" Value="{StaticResource Slate100}" />
+      <Setter Property="Background" Value="{StaticResource Slate50}" />
+      <Setter Property="BorderBrush" Value="{StaticResource Slate300}" />
       <Setter Property="Foreground" Value="{StaticResource Slate900}" />
     </Style>
     <Style Selector="Button.nav.active">
       <Setter Property="Background" Value="{StaticResource PrimarySoft}" />
+      <Setter Property="BorderBrush" Value="{StaticResource Primary}" />
       <Setter Property="Foreground" Value="{StaticResource Primary}" />
       <Setter Property="FontWeight" Value="SemiBold" />
     </Style>
     <Style Selector="Button.nav.active:pointerover /template/ ContentPresenter">
       <Setter Property="Background" Value="{StaticResource PrimarySoft}" />
+      <Setter Property="BorderBrush" Value="{StaticResource Primary}" />
       <Setter Property="Foreground" Value="{StaticResource Primary}" />
     </Style>
 
