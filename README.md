@@ -33,7 +33,7 @@ Aplikasi desktop open source (MIT) untuk **OCR batch dokumen PDF dan gambar bert
 - **Pilihan GPU per arsitektur** (kartu pilihan bergaya DTractor: radio bulat, harga di kanan, badge `LIVE`/`ESTIMASI` + ketersediaan stok; tombol **Perbarui Harga & Stok** mengambil harga & stok live dari provider; preset mengikuti provider: **SaladCloud** Standar = RTX 4090 / Cepat = RTX 5090, **RunPod** Standar = RTX PRO 4000 Blackwell / Cepat = RTX PRO 4500 Blackwell):
   - **SaladCloud** — `sm_120` (Blackwell): RTX 5060 Ti 16GB, RTX 5070 Ti 16GB, RTX 5080 16GB, RTX 5090 32GB. `sm_89` (Ada): RTX 4060 Ti 16GB, RTX 4070 Ti Super 16GB, RTX 4080 16GB, RTX 4090 24GB.
   - **RunPod** — `sm_120` (Blackwell): RTX PRO 4000 Blackwell 24GB, RTX PRO 4500 Blackwell 32GB, GeForce RTX 5090 32GB. `sm_89` (Ada): RTX 5000 Ada 32GB, GeForce RTX 4090 24GB, RTX 6000 Ada 48GB.
-- **Image TurboOCR**: repository `kapteng/dtractor-turboocr`; tag diambil dari Docker Hub API publik, difilter semver `vX.Y.Z`, diurutkan terbaru dan **dibatasi 3 tag terbaru** saja, dengan fallback bawaan (`v1.0.4`, ditandai *direkomendasikan*) saat offline/rate-limit. Tag bermasalah (mis. `v1.0.0`) diberi peringatan.
+- **Image TurboOCR**: repository `kapteng/dtractor-turboocr`; tag diambil dari Docker Hub API publik, difilter semver `vX.Y.Z`, diurutkan terbaru dan **dibatasi 3 tag terbaru** saja. **Tag terbaru selalu dipilih otomatis** saat aplikasi start, saat membuka halaman Docker Image, dan saat klik Perbarui Daftar Tag (tidak ada tag yang di-pin/direkomendasikan). Fallback internal `v1.0.5` hanya dipakai bila Docker Hub gagal diakses. Tag bermasalah (mis. `v1.0.0`) diberi peringatan.
 - **Pengaturan**: provider & kredensial, pilihan tag image, GPU, folder input/output, subfolder, format output, DPI (default `120`, rentang `50–300`), concurrency (default `12`, rentang `1–16`).
 - **Progres & ringkasan**: `file · halaman · waktu`, ringkasan jumlah file/halaman/halaman bertabel/gagal, durasi, estimasi biaya box, peringatan file dengan 0 tabel dan daftar file gagal.
 - **Guard ukuran**: PDF > **50 MB** ditandai gagal dan tidak diunggah (batas body TurboOCR).
@@ -119,7 +119,7 @@ Angka di atas hanya perkiraan; provisioning bisa lebih lama tergantung region/ke
 - **Pure OCR**, bukan ekstraksi field/faktur, tanpa LLM/vLLM/Orchestrator, tanpa template faktur/trust key/LicenseServer.
 - **Tidak ada custom endpoint/URL manual**; v1 selalu membuat box sendiri lewat provider terpilih (belum ada mode memakai box existing dengan input key manual).
 - Output hanya **JSON**, **Markdown**, atau keduanya; tabel pada JSON berbentuk HTML di `tables[].html`; Markdown berisi `<table>` langsung dari server.
-- Daftar tag hanya mengambil tag semver `vX.Y.Z` dari halaman pertama Docker Hub (`page_size=100`); fallback offline berisi `v1.0.4`.
+- Daftar tag hanya mengambil tag semver `vX.Y.Z` dari halaman pertama Docker Hub (`page_size=100`), dibatasi 3 tag terbaru; fallback internal berisi `v1.0.5`.
 - Jumlah halaman untuk estimasi progres dihitung heuristik dari objek `/Type /Page` di PDF (bisa 0 untuk PDF dengan object stream terkompresi; progress memakai fallback 1 halaman per file).
 - API key disimpan di file JSON lokal (`0600` di Unix), belum memakai OS keychain.
 - Build v0.1 belum code-signed/notarized; macOS/Windows bisa menampilkan peringatan keamanan.

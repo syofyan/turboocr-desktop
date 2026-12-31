@@ -164,11 +164,17 @@ public class MainViewModelTests : IDisposable
         {
             Tags = new[]
             {
-                new ImageTagInfo { Name = "v1.0.4", IsRecommended = true },
+                new ImageTagInfo { Name = "v1.0.5" },
+                new ImageTagInfo { Name = "v1.0.4" },
                 new ImageTagInfo { Name = "v1.0.3" },
             },
         });
-        public Task<ImageTagCatalog> GetTagsAsync(CancellationToken ct = default) => Handler();
+        public int Calls { get; private set; }
+        public Task<ImageTagCatalog> GetTagsAsync(CancellationToken ct = default)
+        {
+            Calls++;
+            return Handler();
+        }
     }
 
     sealed class VmFakeStore : ISettingsStore
@@ -246,8 +252,8 @@ public class MainViewModelTests : IDisposable
         Assert.False(vm.IsSaladSelected);
         Assert.Equal("rp-key", vm.RunPodApiKey);
         Assert.Equal("sm89-4090", vm.SelectedComputeOption!.Key);
-        Assert.Equal("v1.0.4", vm.ImageTags[0].Name);
-        Assert.Equal("v1.0.4", vm.SelectedImageTag!.Name); // fallback belum punya v1.0.3
+        Assert.Equal("v1.0.5", vm.ImageTags[0].Name);
+        Assert.Equal("v1.0.5", vm.SelectedImageTag!.Name);
         Assert.Contains("bawaan", vm.ImageTagStatus);
         Assert.Equal(OutputFormat.Markdown, vm.SelectedFormat);
         Assert.True(vm.IsFormatMarkdown);
@@ -294,7 +300,7 @@ public class MainViewModelTests : IDisposable
     }
 
     [Fact]
-    public async Task RefreshTags_UpdatesListAndKeepsSavedPreferredTagWhenAvailable()
+    public async Task RefreshTags_UpdatesListAndSelectsLatestTag()
     {
         var settings = new AppSettings { ImageTag = "v1.0.3" };
         var (vm, _, _, _, _, tags, _) = CreateVm(settings);
@@ -302,16 +308,37 @@ public class MainViewModelTests : IDisposable
         {
             Tags = new[]
             {
-                new ImageTagInfo { Name = "v1.0.4", IsRecommended = true },
+                new ImageTagInfo { Name = "v1.0.6" },
+                new ImageTagInfo { Name = "v1.0.5" },
                 new ImageTagInfo { Name = "v1.0.3" },
             },
         });
 
         await vm.RefreshTagsCommand.ExecuteAsync(null);
 
-        Assert.Equal(2, vm.ImageTags.Count);
-        Assert.Equal("v1.0.3", vm.SelectedImageTag!.Name);
+        Assert.Equal(3, vm.ImageTags.Count);
+        Assert.Equal("v1.0.6", vm.SelectedImageTag!.Name);
         Assert.Contains("diperbarui", vm.ImageTagStatus);
+    }
+
+    [Fact]
+    public void GoImageCommand_AutoRefreshesTagsAndSelectsLatest()
+    {
+        var (vm, _, _, _, _, tags, _) = CreateVm();
+        tags.Handler = () => Task.FromResult(new ImageTagCatalog
+        {
+            Tags = new[]
+            {
+                new ImageTagInfo { Name = "v1.0.6" },
+                new ImageTagInfo { Name = "v1.0.5" },
+                new ImageTagInfo { Name = "v1.0.4" },
+            },
+        });
+
+        vm.GoImageCommand.Execute(null);
+
+        Assert.Equal(1, tags.Calls);
+        Assert.Equal("v1.0.6", vm.SelectedImageTag!.Name);
     }
 
     [Fact]
@@ -323,8 +350,8 @@ public class MainViewModelTests : IDisposable
         await vm.RefreshTagsCommand.ExecuteAsync(null);
 
         Assert.Contains("Gagal", vm.ImageTagStatus);
-        Assert.Contains("v1.0.4", vm.ImageTags.Select(t => t.Name));
-        Assert.Equal("v1.0.4", vm.SelectedImageTag!.Name);
+        Assert.Contains("v1.0.5", vm.ImageTags.Select(t => t.Name));
+        Assert.Equal("v1.0.5", vm.SelectedImageTag!.Name);
     }
 
     [Fact]
@@ -463,7 +490,7 @@ public class MainViewModelTests : IDisposable
         Assert.Equal("json", store.Saved.OutputFormat);
         Assert.Equal(150, store.Saved.Dpi);
         Assert.Equal(4, store.Saved.Concurrency);
-        Assert.Equal("v1.0.4", store.Saved.ImageTag);
+        Assert.Equal("v1.0.5", store.Saved.ImageTag);
     }
 
     [Fact]
@@ -692,7 +719,7 @@ public class MainViewModelTests : IDisposable
 
         Assert.True(clean);
         Assert.NotNull(store.Saved);
-        Assert.Equal("v1.0.4", store.Saved!.ImageTag);
+        Assert.Equal("v1.0.5", store.Saved!.ImageTag);
     }
 
     [Fact]
@@ -1001,8 +1028,7 @@ public class MainViewModelTests : IDisposable
             {
                 new ImageTagInfo
                 {
-                    Name = "v1.0.4",
-                    IsRecommended = true,
+                    Name = "v1.0.5",
                     LastUpdatedUtc = new DateTimeOffset(2026, 12, 30, 15, 48, 0, TimeSpan.Zero),
                     Digest = "sha256:ccc",
                 },
@@ -1027,7 +1053,7 @@ public class MainViewModelTests : IDisposable
         {
             Tags = new[]
             {
-                new ImageTagInfo { Name = "v1.0.4", IsRecommended = true },
+                new ImageTagInfo { Name = "v1.0.4" },
                 new ImageTagInfo { Name = "v1.0.0", Warning = "Tag v1.0.0 dikenal bermasalah." },
             },
         });

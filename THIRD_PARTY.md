@@ -13,7 +13,7 @@ TurboOCR Desktop is an independent open-source project (MIT, see [LICENSE](LICEN
 - **Docker image used by this app** — `kapteng/dtractor-turboocr`
   - Docker Hub: <https://hub.docker.com/r/kapteng/dtractor-turboocr>
   - Built on top of `ghcr.io/aiptimizer/turboocr:v3.5.6` with TensorRT engines and an API-key-protected HTTP entrypoint (port 8090).
-  - Tags are listed by the app from the public Docker Hub API; fallback default tag is `v1.0.4`.
+  - Tags are listed by the app from the public Docker Hub API; the latest tag is selected automatically (fallback tag is `v1.0.5`).
 
 ## Runtime libraries
 

@@ -89,10 +89,7 @@ public sealed class ImageTagInfo
     public string Name { get; init; } = "";
     public DateTimeOffset? LastUpdatedUtc { get; init; }
     public string Digest { get; init; } = "";
-    public bool IsRecommended { get; init; }
     public string Warning { get; init; } = "";
-
-    public string DisplayName => IsRecommended ? $"{Name} (direkomendasikan)" : Name;
 }
 
 public sealed class ImageTagCatalog
@@ -105,13 +102,13 @@ public sealed class ImageTagCatalog
 public static class ImageCatalog
 {
     public const string Repository = "kapteng/dtractor-turboocr";
-    public const string RecommendedTag = "v1.0.4";
+    public const string FallbackTag = "v1.0.5";
     public const string UpstreamRepoUrl = "https://github.com/aiptimizer/TurboOCR";
     public const string UpstreamBaseImage = "ghcr.io/aiptimizer/turboocr:v3.5.6";
 
     public static IReadOnlyList<ImageTagInfo> FallbackTags { get; } = new[]
     {
-        new ImageTagInfo { Name = RecommendedTag, IsRecommended = true },
+        new ImageTagInfo { Name = FallbackTag },
     };
 
     public static string BuildImageRef(string tag)
@@ -126,7 +123,7 @@ public static class ImageCatalog
     {
         var t = (tag ?? "").Trim();
         if (t == "v1.0.0")
-            return $"Tag {t} dikenal bermasalah dengan endpoint terbaru; gunakan {RecommendedTag}.";
+            return $"Tag {t} dikenal bermasalah dengan endpoint terbaru; gunakan tag terbaru dari Docker Hub.";
         return "";
     }
 }

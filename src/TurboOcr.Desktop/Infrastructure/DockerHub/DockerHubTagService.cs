@@ -97,7 +97,6 @@ public sealed class DockerHubTagService : IImageTagService
                 Name = name,
                 LastUpdatedUtc = updated,
                 Digest = digest,
-                IsRecommended = string.Equals(name, ImageCatalog.RecommendedTag, StringComparison.OrdinalIgnoreCase),
                 Warning = ImageCatalog.WarningForTag(name),
             };
             parsed.Add((major, minor, patch, info));

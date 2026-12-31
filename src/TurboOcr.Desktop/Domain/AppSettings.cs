@@ -13,7 +13,7 @@ public sealed class AppSettings
     public string SaladCountryCodes { get; set; } = CountryCodeList.Default;
     public string SaladPriority { get; set; } = "high";
 
-    public string ImageTag { get; set; } = ImageCatalog.RecommendedTag;
+    public string ImageTag { get; set; } = ImageCatalog.FallbackTag;
     public string ComputeOptionKey { get; set; } = "sm120-5090";
 
     public string InputDirectory { get; set; } = "";

@@ -159,7 +159,6 @@ public sealed partial class MainViewModel : ObservableObject
 
     AppSettings _settings;
     OutputFormat _format;
-    string _preferredImageTag;
     string _preferredComputeKey;
     CancellationTokenSource? _cts;
     Task<OcrJobSummary>? _jobTask;
@@ -174,7 +173,6 @@ public sealed partial class MainViewModel : ObservableObject
     int _pTotalUnits;
     TimeSpan _lastElapsed;
     bool _suppressComputePreferred;
-    bool _suppressTagPreferred;
     string _lastAutoOutput = "";
 
     public IReadOnlyList<ProviderItem> Providers { get; }
@@ -281,7 +279,6 @@ public sealed partial class MainViewModel : ObservableObject
             throw new ArgumentException("Minimal satu provider diperlukan.", nameof(providers));
 
         _format = OutputFormats.Parse(_settings.OutputFormat);
-        _preferredImageTag = _settings.ImageTag;
         _preferredComputeKey = _settings.ComputeOptionKey;
 
         _selectedProvider = Providers.FirstOrDefault(p =>
@@ -305,7 +302,7 @@ public sealed partial class MainViewModel : ObservableObject
 
         PopulateComputeOptions();
         ApplyTagCatalog(new ImageTagCatalog { Tags = ImageCatalog.FallbackTags }, fromRefresh: false);
-        ImageTagStatus = "Daftar tag bawaan. Pilih Perbarui Daftar Tag untuk mengambil daftar terbaru dari Docker Hub.";
+        ImageTagStatus = "Daftar tag bawaan. Aplikasi memuat daftar terbaru dari Docker Hub secara otomatis.";
     }
 
     public bool IsSaladSelected => string.Equals(SelectedProvider?.Provider.Key, "salad", StringComparison.OrdinalIgnoreCase);
@@ -426,7 +423,7 @@ public sealed partial class MainViewModel : ObservableObject
     {
         get
         {
-            var name = SelectedImageTag?.Name ?? _preferredImageTag;
+            var name = SelectedImageTag?.Name ?? ImageCatalog.FallbackTag;
             try { return ImageCatalog.BuildImageRef(name); }
             catch { return ""; }
         }
@@ -492,7 +489,6 @@ public sealed partial class MainViewModel : ObservableObject
 
     partial void OnSelectedImageTagChanged(ImageTagInfo? value)
     {
-        if (!_suppressTagPreferred && value != null) _preferredImageTag = value.Name;
         ImageTagWarning = value?.Warning ?? "";
         HasImageTagWarning = !string.IsNullOrWhiteSpace(ImageTagWarning);
         OnPropertyChanged(nameof(SelectedImageRef));
@@ -641,6 +637,8 @@ public sealed partial class MainViewModel : ObservableObject
     {
         SaveSettings();
         CurrentPage = AppPage.Image;
+        if (!IsRunning && !IsRefreshingTags)
+            _ = RefreshTagsAsync();
     }
 
     [RelayCommand]
@@ -760,24 +758,15 @@ public sealed partial class MainViewModel : ObservableObject
         foreach (var tag in catalog.Tags)
             ImageTags.Add(tag);
 
-        var chosen = ImageTags.FirstOrDefault(t => t.Name.Equals(_preferredImageTag, StringComparison.OrdinalIgnoreCase))
-                     ?? ImageTags.FirstOrDefault(t => t.IsRecommended)
-                     ?? ImageTags.FirstOrDefault();
-        SetSelectedImageTagProgrammatic(chosen);
+        // Tag terbaru (urutan semver descending dari service) selalu dipilih otomatis.
+        SelectedImageTag = ImageTags.FirstOrDefault();
 
         if (fromRefresh)
         {
             ImageTagStatus = catalog.UsedFallback
                 ? $"Gagal memperbarui daftar tag: {catalog.Error}. Menggunakan daftar bawaan."
-                : $"Daftar tag berhasil diperbarui dari Docker Hub ({ImageTags.Count} tag).";
+                : $"Daftar tag berhasil diperbarui dari Docker Hub ({ImageTags.Count} tag). Tag terbaru dipilih otomatis.";
         }
-    }
-
-    void SetSelectedImageTagProgrammatic(ImageTagInfo? tag)
-    {
-        _suppressTagPreferred = true;
-        try { SelectedImageTag = tag; }
-        finally { _suppressTagPreferred = false; }
     }
 
     [RelayCommand(CanExecute = nameof(CanRefreshTags))]
@@ -1160,7 +1149,7 @@ public sealed partial class MainViewModel : ObservableObject
             SaladProject = SaladProject,
             SaladCountryCodes = SaladCountryCodes,
             SaladPriority = SaladPriority,
-            ImageTag = SelectedImageTag?.Name ?? _preferredImageTag,
+            ImageTag = SelectedImageTag?.Name ?? ImageCatalog.FallbackTag,
             ComputeOptionKey = SelectedComputeOption?.Key ?? _preferredComputeKey,
             InputDirectory = InputDirectory,
             OutputDirectory = OutputDirectory,

@@ -41,6 +41,8 @@ public partial class App : AvaloniaApplication
             var vm = new MainViewModel(settingsStore, providers, tagService, folderPicker, jobService, confirmDialog);
             var window = new MainWindow { DataContext = vm };
             desktop.MainWindow = window;
+            // Ambil tag terbaru dari Docker Hub saat startup agar image terbaru otomatis terpilih.
+            vm.RefreshTagsCommand.Execute(null);
         }
         base.OnFrameworkInitializationCompleted();
     }

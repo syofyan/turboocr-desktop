@@ -534,7 +534,7 @@
                               IsEnabled="{Binding IsNotRunning}" MinWidth="340" HorizontalAlignment="Left">
                       <ComboBox.ItemTemplate>
                         <DataTemplate x:DataType="domain:ImageTagInfo">
-                          <TextBlock Text="{Binding DisplayName}" />
+                          <TextBlock Text="{Binding Name}" />
                         </DataTemplate>
                       </ComboBox.ItemTemplate>
                     </ComboBox>
@@ -555,7 +555,7 @@
                 </Border>
 
                 <TextBlock Classes="caption" TextWrapping="Wrap"
-                           Text="Menampilkan maksimal 3 tag terbaru dari Docker Hub publik. Tag yang direkomendasikan: v1.0.4; jika offline, aplikasi menggunakan daftar bawaan." />
+                           Text="Menampilkan maksimal 3 tag terbaru dari Docker Hub publik. Tag terbaru dipilih otomatis setiap kali daftar dimuat." />
               </StackPanel>
             </Border>
           </StackPanel>

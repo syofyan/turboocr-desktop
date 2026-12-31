@@ -1,4 +1,5 @@
 using System.Net;
+using TurboOcr.Desktop.Domain;
 using TurboOcr.Desktop.Infrastructure.DockerHub;
 using Xunit;
 
@@ -19,7 +20,7 @@ public class ImageTagServiceTests
     """;
 
     [Fact]
-    public async Task GetTags_FiltersSemverSortsDescendingLimitsToThreeAndMarksRecommended()
+    public async Task GetTags_FiltersSemverSortsDescendingLimitsToThree()
     {
         var http = new FakeHttp((_, _) => FakeHttp.Json(HubJson));
         var service = new DockerHubTagService(new HttpClient(http));
@@ -29,11 +30,9 @@ public class ImageTagServiceTests
         Assert.False(catalog.UsedFallback);
         Assert.Equal(new[] { "v1.0.5", "v1.0.4", "v1.0.3" }, catalog.Tags.Select(t => t.Name));
         Assert.Equal(3, catalog.Tags.Count);
-        var rec = catalog.Tags.Single(t => t.Name == "v1.0.4");
-        Assert.True(rec.IsRecommended);
-        Assert.Equal("v1.0.4 (direkomendasikan)", rec.DisplayName);
-        Assert.Equal("sha256:ccc", rec.Digest);
-        Assert.Equal(DateTimeOffset.Parse("2026-12-30T15:48:25Z"), rec.LastUpdatedUtc);
+        var v104 = catalog.Tags.Single(t => t.Name == "v1.0.4");
+        Assert.Equal("sha256:ccc", v104.Digest);
+        Assert.Equal(DateTimeOffset.Parse("2026-12-30T15:48:25Z"), v104.LastUpdatedUtc);
         Assert.Equal("", catalog.Tags.Single(t => t.Name == "v1.0.3").Warning);
         Assert.Equal(
             "https://hub.docker.com/v2/repositories/kapteng/dtractor-turboocr/tags?page_size=100&ordering=last_updated",
@@ -88,8 +87,7 @@ public class ImageTagServiceTests
         var catalog = await service.GetTagsAsync();
 
         Assert.True(catalog.UsedFallback);
-        Assert.Contains("v1.0.4", catalog.Tags.Select(t => t.Name));
-        Assert.Contains(catalog.Tags, t => t.IsRecommended);
+        Assert.Contains("v1.0.5", catalog.Tags.Select(t => t.Name));
         Assert.False(string.IsNullOrWhiteSpace(catalog.Error));
     }
 
@@ -102,7 +100,7 @@ public class ImageTagServiceTests
         var catalog = await service.GetTagsAsync();
 
         Assert.True(catalog.UsedFallback);
-        Assert.Contains(catalog.Tags, t => t.Name == "v1.0.4" && t.IsRecommended);
+        Assert.Contains(catalog.Tags, t => t.Name == ImageCatalog.FallbackTag);
     }
 
     [Fact]
@@ -114,6 +112,6 @@ public class ImageTagServiceTests
         var catalog = await service.GetTagsAsync();
 
         Assert.True(catalog.UsedFallback);
-        Assert.Contains("v1.0.4", catalog.Tags.Select(t => t.Name));
+        Assert.Contains("v1.0.5", catalog.Tags.Select(t => t.Name));
     }
 }
