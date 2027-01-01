@@ -139,7 +139,7 @@ Catatan:
 
 ## MCP Server (AI Agent)
 
-Tersedia `TurboOcr.Mcp` sebagai MCP server lokal (stdio) agar AI Agent dapat memindai folder, melihat estimasi biaya, menjalankan OCR, memantau status, dan membaca hasil. Aplikasi Desktop tetap tersedia terpisah dan berbagi settings yang sama. Detail tools dan konfigurasi Claude Desktop/Cursor/Cline/OpenCode ada di [docs/MCP.md](docs/MCP.md).
+Tersedia `TurboOcr.Mcp` sebagai MCP server lokal (stdio) agar AI Agent dapat memindai folder, melihat estimasi biaya, menjalankan OCR, memantau status, dan membaca hasil. Aplikasi Desktop tetap tersedia terpisah dan berbagi settings yang sama. Jika parameter `gpu` tidak diisi, MCP memakai preset **Standar** sesuai provider (SaladCloud RTX 5080 priority medium; RunPod RTX PRO 4000 Blackwell). Detail tools dan konfigurasi Claude Desktop/Cursor/Cline/OpenCode ada di [docs/MCP.md](docs/MCP.md).
 
 ```bash
 dotnet run --project src/TurboOcr.Mcp -c Release
