@@ -533,6 +533,55 @@ public class GpuTwProviderTests
     }
 
     [Fact]
+    public async Task HasActiveInstance_PortPatchPermanentError_ThrowsFastWithScopeMessage()
+    {
+        var http = new FakeHttp((req, _) =>
+        {
+            var path = req.RequestUri!.AbsolutePath;
+            if (req.Method == HttpMethod.Get && path == "/api/instances/inst-123")
+                return FakeHttp.Json(InstanceJson("inst-123", "RUNNING"));
+            if (req.Method == HttpMethod.Patch && path == "/api/instances/inst-123/ports")
+                return FakeHttp.Json("{\"success\":false,\"data\":null,\"error\":\"Missing required scope: ports:manage\",\"code\":\"FORBIDDEN\"}", HttpStatusCode.Forbidden);
+            return FakeHttp.Text("unexpected", HttpStatusCode.NotFound);
+        });
+        var provider = new GpuTwProvider(new HttpClient(http), Base);
+
+        var ex = await Assert.ThrowsAsync<CloudProviderException>(() => provider.HasActiveInstanceAsync(Cred(), "inst-123"));
+
+        Assert.Equal(403, ex.StatusCode);
+        Assert.Contains("port publik", ex.Message, StringComparison.OrdinalIgnoreCase);
+        Assert.Contains("ports:manage", ex.Message);
+        Assert.DoesNotContain("gt-secret-key", ex.Message);
+    }
+
+    [Fact]
+    public async Task HasActiveInstance_PortPatchTransientError_RetriesOnNextCheck()
+    {
+        var patchCalls = 0;
+        var http = new FakeHttp((req, _) =>
+        {
+            var path = req.RequestUri!.AbsolutePath;
+            if (req.Method == HttpMethod.Get && path == "/api/instances/inst-123")
+                return FakeHttp.Json(InstanceJson("inst-123", "RUNNING"));
+            if (req.Method == HttpMethod.Patch && path == "/api/instances/inst-123/ports")
+            {
+                patchCalls++;
+                if (patchCalls == 1)
+                    return FakeHttp.Json("{\"success\":false,\"data\":null,\"error\":\"temporary\",\"code\":\"UNAVAILABLE\"}", HttpStatusCode.ServiceUnavailable);
+                return FakeHttp.Json("{\"success\":true,\"data\":{}}");
+            }
+            return FakeHttp.Text("unexpected", HttpStatusCode.NotFound);
+        });
+        var provider = new GpuTwProvider(new HttpClient(http), Base);
+
+        Assert.True(await provider.HasActiveInstanceAsync(Cred(), "inst-123"));
+        Assert.True(await provider.HasActiveInstanceAsync(Cred(), "inst-123"));
+        Assert.True(await provider.HasActiveInstanceAsync(Cred(), "inst-123"));
+
+        Assert.Equal(2, patchCalls);
+    }
+
+    [Fact]
     public async Task HasActiveInstance_MapsDeployingRunningAndTerminalStatuses()
     {
         var status = "DEPLOYING";
@@ -631,6 +680,49 @@ public class GpuTwProviderTests
         Assert.Contains("GPUtw HTTP 500", ex.Message);
         Assert.Contains("boom", ex.Message);
         Assert.DoesNotContain("gt-secret-key", ex.Message);
+    }
+
+    sealed class ThrowingReadContent : HttpContent
+    {
+        protected override Task SerializeToStreamAsync(Stream stream, TransportContext? context) =>
+            Task.FromException(new IOException("body read failed"));
+        protected override bool TryComputeLength(out long length)
+        {
+            length = 0;
+            return false;
+        }
+    }
+
+    [Fact]
+    public async Task CreateWorkspace_BodyReadFailsAfterCreated_CleansUpOrphanByName()
+    {
+        var deleteBodies = new List<string>();
+        var http = new FakeHttp((req, _) =>
+        {
+            var path = req.RequestUri!.AbsolutePath;
+            if (path == "/api/gpus/active") return FakeHttp.Json(CatalogJson);
+            if (path == "/api/nodes/available")
+                return FakeHttp.Json(NodesJson(
+                    Node("npro-ok", "cat-pro6000", "RTX PRO 6000 96GB · Workstation", 1, 1, "amd64", 2.5234,
+                        "[{\"gpuCount\":1,\"cpuCores\":128,\"ramGb\":242,\"diskSizeGb\":1217,\"hourlyRate\":2.5234,\"isSlice\":false}]")));
+            if (req.Method == HttpMethod.Post && path == "/api/instances/create")
+                return new HttpResponseMessage(HttpStatusCode.OK) { Content = new ThrowingReadContent() };
+            if (req.Method == HttpMethod.Get && path == "/api/instances")
+                return FakeHttp.Json("{\"success\":true,\"data\":[{\"id\":\"inst-orphan\",\"name\":\"turboocr-test\"}]}");
+            if (req.Method == HttpMethod.Post && path == "/api/instances/delete")
+            {
+                deleteBodies.Add(req.Content!.ReadAsStringAsync().GetAwaiter().GetResult());
+                return FakeHttp.Json("{\"success\":true,\"data\":{}}");
+            }
+            return FakeHttp.Text("unexpected", HttpStatusCode.NotFound);
+        });
+        var provider = new GpuTwProvider(new HttpClient(http), Base);
+
+        await Assert.ThrowsAsync<HttpRequestException>(() => provider.CreateWorkspaceAsync(Cred(), Spec()));
+
+        Assert.Single(deleteBodies);
+        using var doc = JsonDocument.Parse(deleteBodies[0]);
+        Assert.Equal("inst-orphan", doc.RootElement.GetProperty("instanceId").GetString());
     }
 
     [Fact]

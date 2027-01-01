@@ -534,6 +534,12 @@ public sealed class OcrJobService
                 {
                     throw;
                 }
+                catch (CloudProviderException ex) when (ex.StatusCode is >= 400 and < 500 and not 408 and not 429)
+                {
+                    // Error permanen (mis. 403 scope API kurang) tidak akan sembuh dengan menunggu;
+                    // gagalkan cepat agar box langsung dibersihkan dan tidak menagih sampai timeout.
+                    throw new OcrJobException($"Gagal menyiapkan akses box: {ex.Message}");
+                }
                 catch
                 {
                     active = null; // error API sesaat: jangan putuskan box mati

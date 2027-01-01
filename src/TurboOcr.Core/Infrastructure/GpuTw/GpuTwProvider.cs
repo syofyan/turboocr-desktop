@@ -178,17 +178,18 @@ public sealed class GpuTwProvider : ICloudProvider
             {
                 using var req = NewRequest(HttpMethod.Post, "/instances/create", credential.ApiKey,
                     JsonSerializer.Serialize(body));
-                using var resp = await _http.SendAsync(req, ct).ConfigureAwait(false);
+                using var resp = await _http.SendAsync(req, HttpCompletionOption.ResponseHeadersRead, ct).ConfigureAwait(false);
                 postResponseReceived = true;
-                var text = await resp.Content.ReadAsStringAsync(ct).ConfigureAwait(false);
                 if (!resp.IsSuccessStatusCode)
                 {
                     // 409 = node/mesin terambil di antara saat list dan create: coba kandidat berikutnya.
                     if (resp.StatusCode == HttpStatusCode.Conflict && i < candidates.Count - 1)
                         continue;
-                    throw ErrorFromBody(resp.StatusCode, text);
+                    var errorText = await resp.Content.ReadAsStringAsync(ct).ConfigureAwait(false);
+                    throw ErrorFromBody(resp.StatusCode, errorText);
                 }
                 postMayHaveCreated = true;
+                var text = await resp.Content.ReadAsStringAsync(ct).ConfigureAwait(false);
                 var workspace = ParseCreatedWorkspace(text, spec);
                 if (string.IsNullOrWhiteSpace(workspace.Id))
                     throw new CloudProviderException(0, "GPUtw tidak mengembalikan ID instance setelah create.");
@@ -336,7 +337,21 @@ public sealed class GpuTwProvider : ICloudProvider
                 JsonSerializer.Serialize(body));
             using var resp = await _http.SendAsync(req, ct).ConfigureAwait(false);
             if (resp.IsSuccessStatusCode)
+            {
                 _publicPortsEnsured[workspaceId] = 1;
+                return;
+            }
+            if (IsPermanentHttpStatus(resp.StatusCode))
+            {
+                var errorText = await resp.Content.ReadAsStringAsync(ct).ConfigureAwait(false);
+                var error = ErrorFromBody(resp.StatusCode, errorText);
+                throw new CloudProviderException((int)resp.StatusCode,
+                    $"Gagal membuka port publik {_proxyPort} GPUtw: {error.Message}");
+            }
+        }
+        catch (CloudProviderException)
+        {
+            throw;
         }
         catch (OperationCanceledException) when (ct.IsCancellationRequested)
         {
@@ -344,9 +359,12 @@ public sealed class GpuTwProvider : ICloudProvider
         }
         catch
         {
-            // API sesaat gagal: coba lagi pada pengecekan berikutnya.
+            // API sesaat gagal (5xx/jaringan): coba lagi pada pengecekan berikutnya.
         }
     }
+
+    static bool IsPermanentHttpStatus(HttpStatusCode status) =>
+        (int)status is >= 400 and < 500 and not 408 and not 429;
 
     async Task DeleteInstanceAsync(ProviderCredential credential, string workspaceId, bool allowAbandon, CancellationToken ct)
     {

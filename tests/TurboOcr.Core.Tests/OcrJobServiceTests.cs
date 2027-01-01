@@ -156,11 +156,13 @@ public class OcrJobServiceTests : IDisposable
             return Task.FromResult(ContainerStartedAtUtc);
         }
         public Func<int, bool?>? ActiveInstanceHandler { get; set; }
+        public Exception? ActiveInstanceException { get; set; }
         public bool? ActiveInstanceResult { get; set; } = true;
         public int ActiveInstanceCalls { get; private set; }
         public Task<bool?> HasActiveInstanceAsync(ProviderCredential credential, string workspaceId, CancellationToken ct = default)
         {
             ActiveInstanceCalls++;
+            if (ActiveInstanceException != null) throw ActiveInstanceException;
             return Task.FromResult(ActiveInstanceHandler?.Invoke(CreateCalls) ?? ActiveInstanceResult);
         }
 
@@ -572,6 +574,44 @@ public class OcrJobServiceTests : IDisposable
         Assert.Equal(2, summary.StartupAttempts);
         Assert.Equal(2, provider.CreateCalls);
         Assert.Equal(new[] { "box-1", "box-2" }, provider.Terminated);
+    }
+
+    [Fact]
+    public async Task Run_ActiveInstancePermanentError_FailsFastAndCleansUp()
+    {
+        AddPdf("a.pdf");
+        var provider = new FakeProvider
+        {
+            ActiveInstanceException = new CloudProviderException(403, "GPUtw HTTP 403: Missing required scope: ports:manage"),
+        };
+        var service = new OcrJobService(new FakeFactory { Client = { ReadyResult = false } }, (_, _) => Task.CompletedTask);
+        var request = BaseRequest(provider,
+            maxStartupAttempts: 3,
+            startupRetryDelay: TimeSpan.Zero,
+            startupInstanceGrace: TimeSpan.Zero,
+            startupInstanceCheckInterval: TimeSpan.FromMilliseconds(1));
+        var fast = new OcrJobRequest
+        {
+            Provider = request.Provider, Credential = request.Credential, ComputeOption = request.ComputeOption,
+            ImageRef = request.ImageRef, InputDirectory = request.InputDirectory, OutputDirectory = request.OutputDirectory,
+            Format = request.Format, Dpi = request.Dpi, Concurrency = request.Concurrency,
+            ReadyTimeout = TimeSpan.FromSeconds(10), PollInterval = TimeSpan.FromMilliseconds(5),
+            MaxStartupAttempts = request.MaxStartupAttempts,
+            StartupRetryDelay = request.StartupRetryDelay,
+            StartupInstanceGrace = request.StartupInstanceGrace,
+            StartupInstanceCheckInterval = request.StartupInstanceCheckInterval,
+        };
+
+        var started = DateTime.UtcNow;
+        var summary = await service.RunAsync(fast);
+        var elapsed = DateTime.UtcNow - started;
+
+        Assert.NotNull(summary.FatalError);
+        Assert.Contains("403", summary.FatalError);
+        Assert.Equal(1, summary.StartupAttempts);
+        Assert.Equal(1, provider.CreateCalls);
+        Assert.Equal(new[] { "box-1" }, provider.Terminated);
+        Assert.True(elapsed < TimeSpan.FromSeconds(2), $"fail-fast took {elapsed}");
     }
 
     [Fact]
