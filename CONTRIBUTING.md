@@ -66,7 +66,7 @@ CI (`build.yml`) tidak berjalan otomatis saat push ke `main`; CI berjalan pada P
 
 Rilis versi baru melalui **GitHub → Actions → Release → Run workflow**, lalu pilih `patch`, `minor`, atau `major`:
 
-- Workflow menaikkan `<Version>` di `src/TurboOcr.Desktop/TurboOcr.Desktop.csproj`,
+- Workflow menaikkan `<Version>` di csproj Desktop, Core, dan MCP,
 - membuat commit `chore(release): vX.Y.Z`,
 - membuat dan push tag `vX.Y.Z`,
 - menjalankan test,
