@@ -286,7 +286,7 @@ public class MainViewModelTests : IDisposable
         Assert.True(vm.IncludeSubfolders);
         Assert.Equal("150", vm.DpiText);
         Assert.Equal("8", vm.ConcurrencyText);
-        Assert.Equal("high", vm.SaladPriority);
+        Assert.Equal("medium", vm.SaladPriority);
         Assert.Matches(@"^\d+\.\d+\.\d+([.-].+)?$", vm.AppVersion);
         Assert.Equal($"Versi {vm.AppVersion}", vm.AppVersionLabel);
         Assert.Contains($".NET 10", vm.AppVersionLine);
@@ -378,14 +378,14 @@ public class MainViewModelTests : IDisposable
         salad.PricingQuotes = new[]
         {
             new ComputePriceQuote { ComputeOptionKey = "sm120-5090", PricePerHour = 0.37, Availability = "NONE", Available = false },
-            new ComputePriceQuote { ComputeOptionKey = "sm89-4090", PricePerHour = 0.25, Availability = "HIGH", Available = true },
+            new ComputePriceQuote { ComputeOptionKey = "sm120-5080", PricePerHour = 0.21, Availability = "HIGH", Available = true },
         };
 
         await vm.RefreshPricingCommand.ExecuteAsync(null);
 
-        Assert.Equal("sm89-4090", vm.SelectedComputeOption!.Key);
+        Assert.Equal("sm120-5080", vm.SelectedComputeOption!.Key);
         Assert.Contains("stok habis", vm.PricingStatusMessage);
-        Assert.Contains("RTX 4090", vm.PricingStatusMessage);
+        Assert.Contains("RTX 5080", vm.PricingStatusMessage);
     }
 
     [Fact]
@@ -1019,19 +1019,23 @@ public class MainViewModelTests : IDisposable
     public void Presets_SelectStandarAndCepatOptions()
     {
         var (vm, _, _, _, _, _, _) = CreateVm();
+        vm.SaladPriority = "high"; // pastikan preset mengubah priority Salad ke medium
 
-        Assert.Contains("$0.25/jam", vm.StandarPresetSubtitle);
+        Assert.Contains("$0.21/jam", vm.StandarPresetSubtitle);
         Assert.Contains("$0.37/jam", vm.CepatPresetSubtitle);
         Assert.False(vm.IsStandarPresetSelected);
         Assert.True(vm.IsCepatPresetSelected);
 
         vm.SelectStandarCommand.Execute(null);
-        Assert.Equal("sm89-4090", vm.SelectedComputeOption!.Key);
+        Assert.Equal("sm120-5080", vm.SelectedComputeOption!.Key);
+        Assert.Equal("medium", vm.SaladPriority);
         Assert.True(vm.IsStandarPresetSelected);
         Assert.False(vm.IsCepatPresetSelected);
 
+        vm.SaladPriority = "high";
         vm.SelectCepatCommand.Execute(null);
         Assert.Equal("sm120-5090", vm.SelectedComputeOption!.Key);
+        Assert.Equal("medium", vm.SaladPriority);
         Assert.True(vm.IsCepatPresetSelected);
     }
 
@@ -1062,12 +1066,12 @@ public class MainViewModelTests : IDisposable
         Assert.True(vm.IsCepatPresetSelected);
         Assert.False(vm.IsStandarPresetSelected);
 
-        // Kembali ke SaladCloud: preset kembali ke 4090 / 5090.
+        // Kembali ke SaladCloud: preset kembali ke RTX 5080 / RTX 5090.
         vm.SelectSaladCommand.Execute(null);
-        Assert.Contains("$0.25/jam", vm.StandarPresetSubtitle);
+        Assert.Contains("$0.21/jam", vm.StandarPresetSubtitle);
         Assert.Contains("$0.37/jam", vm.CepatPresetSubtitle);
         vm.SelectStandarCommand.Execute(null);
-        Assert.Equal("sm89-4090", vm.SelectedComputeOption!.Key);
+        Assert.Equal("sm120-5080", vm.SelectedComputeOption!.Key);
     }
 
     [Fact]
@@ -1157,7 +1161,7 @@ public class MainViewModelTests : IDisposable
             if (e.PropertyName == nameof(MainViewModel.ActiveGpuPriceText)) activePriceNotifications++;
         };
 
-        vm.SaladPriority = "medium"; // default sekarang "high", ubah ke nilai lain agar memicu refresh
+        vm.SaladPriority = "high"; // default sekarang "medium", ubah ke nilai lain agar memicu refresh
 
         Assert.Equal(1, salad.PricingCalls);
         Assert.Equal("$0.52/jam", vm.GpuFamilies.SelectMany(f => f.Options).Single(o => o.Option.Key == "sm120-5090").PriceText);
@@ -1171,7 +1175,7 @@ public class MainViewModelTests : IDisposable
     {
         var (vm, salad, _, _, _, _, _) = CreateVm();
 
-        vm.SaladPriority = "medium";
+        vm.SaladPriority = "high";
 
         Assert.Equal(0, salad.PricingCalls);
     }

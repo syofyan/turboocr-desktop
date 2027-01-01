@@ -205,7 +205,7 @@ public sealed partial class MainViewModel : ObservableObject
     [ObservableProperty] private string _saladOrganization = "";
     [ObservableProperty] private string _saladProject = "default";
     [ObservableProperty] private string _saladCountryCodes = CountryCodeList.Default;
-    [ObservableProperty] private string _saladPriority = "high";
+    [ObservableProperty] private string _saladPriority = "medium";
 
     [ObservableProperty] private string _runPodApiKey = "";
 
@@ -294,7 +294,7 @@ public sealed partial class MainViewModel : ObservableObject
         _saladOrganization = _settings.SaladOrganization;
         _saladProject = string.IsNullOrWhiteSpace(_settings.SaladProject) ? "default" : _settings.SaladProject;
         _saladCountryCodes = _settings.SaladCountryCodes;
-        _saladPriority = string.IsNullOrWhiteSpace(_settings.SaladPriority) ? "high" : _settings.SaladPriority;
+        _saladPriority = string.IsNullOrWhiteSpace(_settings.SaladPriority) ? "medium" : _settings.SaladPriority;
         _runPodApiKey = _settings.RunPodApiKey;
         _inputDirectory = _settings.InputDirectory;
         _outputDirectory = _settings.OutputDirectory;
@@ -402,15 +402,15 @@ public sealed partial class MainViewModel : ObservableObject
     public IBrush PricingStatusBrush =>
         PricingStatusIsError ? UiPalette.Danger : _hasLiveQuotes ? UiPalette.Success : UiPalette.Slate500;
 
-    string StandarPresetKey => IsRunPodSelected ? "sm120-pro4000" : "sm89-4090";
-    string CepatPresetKey => IsRunPodSelected ? "sm120-pro4500" : "sm120-5090";
+    string StandarPresetKey => GpuPresets.StandarKey(SelectedProvider.Provider.Key);
+    string CepatPresetKey => GpuPresets.CepatKey(SelectedProvider.Provider.Key);
 
     public bool IsStandarPresetSelected => string.Equals(SelectedComputeOption?.Key, StandarPresetKey, StringComparison.OrdinalIgnoreCase);
     public bool IsCepatPresetSelected => string.Equals(SelectedComputeOption?.Key, CepatPresetKey, StringComparison.OrdinalIgnoreCase);
 
     public string StandarPresetSubtitle =>
-        PresetSubtitle(StandarPresetKey, IsRunPodSelected ? "RTX PRO 4000 Blackwell" : "RTX 4090",
-            IsRunPodSelected ? 0.57 : 0.25);
+        PresetSubtitle(StandarPresetKey, IsRunPodSelected ? "RTX PRO 4000 Blackwell" : "RTX 5080",
+            IsRunPodSelected ? 0.57 : 0.21);
 
     public string CepatPresetSubtitle =>
         PresetSubtitle(CepatPresetKey, IsRunPodSelected ? "RTX PRO 4500 Blackwell" : "RTX 5090",
@@ -577,10 +577,18 @@ public sealed partial class MainViewModel : ObservableObject
     partial void OnPricingStatusIsErrorChanged(bool value) => OnPropertyChanged(nameof(PricingStatusBrush));
 
     [RelayCommand]
-    void SelectStandar() => SelectComputeKey(StandarPresetKey);
+    void SelectStandar() => ApplyPreset(StandarPresetKey);
 
     [RelayCommand]
-    void SelectCepat() => SelectComputeKey(CepatPresetKey);
+    void SelectCepat() => ApplyPreset(CepatPresetKey);
+
+    void ApplyPreset(string key)
+    {
+        if (IsRunning) return;
+        SelectComputeKey(key);
+        if (IsSaladSelected && !string.Equals(SaladPriority, GpuPresets.SaladPresetPriority, StringComparison.OrdinalIgnoreCase))
+            SaladPriority = GpuPresets.SaladPresetPriority;
+    }
 
     void SelectComputeKey(string key)
     {

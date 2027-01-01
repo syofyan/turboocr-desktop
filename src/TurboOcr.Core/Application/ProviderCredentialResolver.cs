@@ -48,7 +48,7 @@ public static class ProviderCredentialResolver
                 Organization = saladOrganization.Trim(),
                 Project = saladProject.Trim(),
                 CountryCodes = codes,
-                Priority = string.IsNullOrWhiteSpace(saladPriority) ? "high" : saladPriority.Trim(),
+                Priority = string.IsNullOrWhiteSpace(saladPriority) ? "medium" : saladPriority.Trim(),
             };
             return true;
         }

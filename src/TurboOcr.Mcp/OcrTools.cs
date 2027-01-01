@@ -47,7 +47,7 @@ public sealed class OcrTools
     public Task<string> EstimateCost(
         [Description("Path folder input.")] string inputDirectory,
         [Description("Provider: 'salad' atau 'runpod'. Kosongkan untuk memakai settings.")] string? provider = null,
-        [Description("Key GPU (lihat list_providers_gpus). Kosongkan untuk memakai settings.")] string? gpu = null,
+        [Description("Key GPU (lihat list_providers_gpus). Kosongkan untuk preset Standar provider: SaladCloud sm120-5080, RunPod sm120-pro4000. Cepat: sm120-5090 / sm120-pro4500.")] string? gpu = null,
         [Description("Format output: 'json', 'markdown', atau 'both' (default both).")] string format = "both",
         [Description("Sertakan subfolder input (default false).")] bool includeSubfolders = false,
         CancellationToken cancellationToken = default) =>
@@ -61,7 +61,7 @@ public sealed class OcrTools
         [Description("DPI 50-300 (default 120).")] int dpi = 120,
         [Description("Concurrency 1-16 (default 12).")] int concurrency = 12,
         [Description("Provider: 'salad' atau 'runpod'. Kosongkan untuk memakai settings.")] string? provider = null,
-        [Description("Key GPU (lihat list_providers_gpus). Kosongkan untuk memakai settings.")] string? gpu = null,
+        [Description("Key GPU (lihat list_providers_gpus). Kosongkan untuk preset Standar provider: SaladCloud sm120-5080, RunPod sm120-pro4000. Cepat: sm120-5090 / sm120-pro4500.")] string? gpu = null,
         [Description("Tag image Docker tertentu (mis. 'v1.0.5'). Kosongkan untuk otomatis memakai tag terbaru.")] string? imageTag = null,
         [Description("Sertakan subfolder input (default false).")] bool includeSubfolders = false,
         [Description("Harus true untuk mengonfirmasi job berbayar akan dijalankan.")] bool confirm = false,

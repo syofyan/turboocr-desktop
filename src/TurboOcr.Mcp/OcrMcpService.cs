@@ -260,9 +260,10 @@ public sealed class OcrMcpService
         return provider;
     }
 
-    static ComputeOption ResolveGpu(ICloudProvider provider, string? gpuKey, AppSettings settings)
+    static ComputeOption ResolveGpu(ICloudProvider provider, string? gpuKey)
     {
-        var key = string.IsNullOrWhiteSpace(gpuKey) ? settings.ComputeOptionKey : gpuKey.Trim();
+        // Default MCP = preset Standar provider; user bisa menyebut GPU tertentu (atau Cepat) lewat parameter gpu.
+        var key = string.IsNullOrWhiteSpace(gpuKey) ? GpuPresets.StandarKey(provider.Key) : gpuKey.Trim();
         var option = provider.ComputeOptions.FirstOrDefault(o => o.Key.Equals(key, StringComparison.OrdinalIgnoreCase));
         if (option == null)
         {
@@ -270,6 +271,22 @@ public sealed class OcrMcpService
             throw new McpToolException("invalid_gpu", $"GPU '{key}' tidak tersedia di {provider.DisplayName}. Pilihan: {available}.");
         }
         return option;
+    }
+
+    static ProviderCredential WithSaladPriority(ProviderCredential credential, string priority) => new()
+    {
+        ApiKey = credential.ApiKey,
+        Organization = credential.Organization,
+        Project = credential.Project,
+        CountryCodes = credential.CountryCodes,
+        Priority = priority,
+    };
+
+    static ProviderCredential ApplyPresetPriority(ICloudProvider provider, string? requestedGpu, ProviderCredential credential)
+    {
+        if (!string.IsNullOrWhiteSpace(requestedGpu)) return credential;
+        if (!provider.Key.Equals("salad", StringComparison.OrdinalIgnoreCase)) return credential;
+        return WithSaladPriority(credential, GpuPresets.SaladPresetPriority);
     }
 
     static async Task<ImageTagCatalog> GetTagCatalogAsync(IImageTagService service, CancellationToken ct)
@@ -510,16 +527,21 @@ public sealed class OcrMcpService
             var quotes = configured
                 ? await TryGetLiveQuotesAsync(provider, credential, ct).ConfigureAwait(false)
                 : new Dictionary<string, ComputePriceQuote>(StringComparer.OrdinalIgnoreCase);
+            var standarKey = GpuPresets.StandarKey(provider.Key);
+            var cepatKey = GpuPresets.CepatKey(provider.Key);
             var gpus = provider.ComputeOptions.Select(option =>
             {
                 quotes.TryGetValue(option.Key, out var quote);
                 var price = quote?.PricePerHour ?? option.PricePerHour;
+                var preset = option.Key.Equals(standarKey, StringComparison.OrdinalIgnoreCase) ? "standar"
+                    : option.Key.Equals(cepatKey, StringComparison.OrdinalIgnoreCase) ? "cepat" : null;
                 return new
                 {
                     key = option.Key,
                     title = option.Title,
                     vram_gb = option.VramGb,
                     family_key = option.FamilyKey,
+                    preset,
                     price_per_hour_usd = Math.Round(price, 4),
                     price_source = quote != null ? "live" : "estimasi",
                     availability = quote?.Availability,
@@ -536,6 +558,8 @@ public sealed class OcrMcpService
                 bills_from_request_start = provider.BillsFromRequestStart,
                 credentials_configured = configured,
                 credentials_error = configured ? null : credError,
+                default_gpu_key = standarKey,
+                presets = new { standar = standarKey, cepat = cepatKey },
                 gpus,
             });
         }
@@ -570,7 +594,8 @@ public sealed class OcrMcpService
         var provider = ResolveProvider(settings, providerKey);
         if (!ProviderCredentialResolver.TryBuild(provider, settings, out var credential, out var credError))
             throw new McpToolException("credentials_missing", credError);
-        var option = ResolveGpu(provider, gpuKey, settings);
+        var option = ResolveGpu(provider, gpuKey);
+        credential = ApplyPresetPriority(provider, gpuKey, credential);
         var outFormat = ParseFormat(format);
         var warnings = new List<string>();
         var quotes = await TryGetLiveQuotesAsync(provider, credential, ct, warnings).ConfigureAwait(false);
@@ -623,7 +648,8 @@ public sealed class OcrMcpService
         var provider = ResolveProvider(settings, args.Provider);
         if (!ProviderCredentialResolver.TryBuild(provider, settings, out var credential, out var credError))
             throw new McpToolException("credentials_missing", credError);
-        var option = ResolveGpu(provider, args.Gpu, settings);
+        var option = ResolveGpu(provider, args.Gpu);
+        credential = ApplyPresetPriority(provider, args.Gpu, credential);
 
         var warnings = new List<string>();
         var quotes = await TryGetLiveQuotesAsync(provider, credential, ct, warnings).ConfigureAwait(false);
