@@ -129,11 +129,13 @@ Pengujian batch menggunakan dataset yang sama untuk setiap GPU:
 | RunPod | RTX PRO 4000 Blackwell 24 GB | $0.57/jam | 03:00 | 02:59 | $0.03 |
 | RunPod | RTX PRO 4500 Blackwell 32 GB | $0.72/jam | 04:03 | 04:02 | $0.05 |
 | GPUtw | RTX 5090 32 GB | $0.88/jam | 01:47 | 01:45 | $0.03 |
+| GPUtw | RTX PRO 6000 96 GB | $2.52/jam | 02:00 | 01:56 | $0.08 |
 
 \* Pengukuran manual sebelum perbaikan perhitungan durasi tertagih. Estimasi lama saat itu dihitung dari durasi proses ($0.06). Sebelum perbaikan yang sama, RTX 5080 SaladCloud juga sempat mencatat durasi proses 08:08 dengan estimasi lama $0.02.
 
 Catatan:
-- GPUtw RTX 5090 32 GB diuji dengan image `v1.0.8`; dua run berturut-turut konsisten menghasilkan 449/449 file sukses (968 halaman, 907 halaman bertabel) dengan durasi proses/tertagih 01:49/01:47 dan 01:47/01:45. Tarif live API GPUtw saat pengujian $0.875/jam (ditampilkan $0.88/jam).
+- GPUtw RTX 5090 32 GB diuji dengan image `v1.0.8`; dua run berturut-turut konsisten menghasilkan 449/449 file sukses (968 halaman, 907 halaman bertabel) dengan durasi proses/tertagih 01:49/01:47 ($0.03) dan 01:47/01:45 ($0.03). Tarif live API GPUtw saat pengujian $0.875/jam (ditampilkan $0.88/jam).
+- GPUtw RTX PRO 6000 96 GB diuji dengan image `v1.0.8`; dua run menghasilkan 449/449 file sukses (968 halaman, 907 halaman bertabel) dengan durasi proses/tertagih 02:51/02:47 ($0.12) dan 02:00/01:56 ($0.08). Tarif API $2.52/jam.
 - Durasi proses mencakup unduh image/provisioning sampai box dihapus.
 - Durasi tertagih SaladCloud dihitung sejak container mulai (state Starting); RunPod dan GPUtw sejak pod/instance dibuat atau deploy (termasuk unduh image).
 - Tarif mengikuti harga live saat pengujian; tagihan aktual tetap mengikuti dashboard provider.
