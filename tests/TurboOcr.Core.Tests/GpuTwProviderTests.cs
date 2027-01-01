@@ -40,12 +40,12 @@ public class GpuTwProviderTests
 
     static string Node(
         string id, string catalogId, string gpuModel, int availableGpus, int totalGpus,
-        string arch, double hourlyRate, string offersJson) => $$"""
+        string arch, double hourlyRate, string offersJson, string cudaVersion = "13.2") => $$"""
     {
       "id": "{{id}}", "hostname": "#{{id}}", "arch": "{{arch}}", "gpuModel": "{{gpuModel}}",
       "catalogId": "{{catalogId}}", "hourlyRate": {{hourlyRate.ToString(System.Globalization.CultureInfo.InvariantCulture)}},
       "availableGpus": {{availableGpus}}, "totalGpus": {{totalGpus}}, "splittable": true,
-      "nvidiaDriverVersion": "595.112.07", "cudaVersion": "13.2", "fastVault": true, "queueDepth": 0,
+      "nvidiaDriverVersion": "595.112.07", "cudaVersion": "{{cudaVersion}}", "fastVault": true, "queueDepth": 0,
       "offers": {{offersJson}}
     }
     """;
@@ -317,6 +317,37 @@ public class GpuTwProviderTests
         Assert.Equal(1, root.GetProperty("cpuCores").GetInt32());
         Assert.Equal(50, root.GetProperty("diskSizeGb").GetInt32());
         Assert.Equal(8, root.GetProperty("shmSizeGb").GetInt32());
+    }
+
+    [Fact]
+    public async Task CreateWorkspace_PrefersNodeMatchingBakedCudaVersion()
+    {
+        string? body = null;
+        var http = new FakeHttp((req, _) =>
+        {
+            var path = req.RequestUri!.AbsolutePath;
+            if (path == "/api/gpus/active") return FakeHttp.Json(CatalogJson);
+            if (path == "/api/nodes/available")
+                return FakeHttp.Json(NodesJson(
+                    Node("n135", "cat-pro6000", "RTX PRO 6000 96GB · Workstation", 1, 1, "amd64", 2.2015,
+                        "[{\"gpuCount\":1,\"cpuCores\":12,\"ramGb\":90,\"diskSizeGb\":1338,\"hourlyRate\":2.2015,\"isSlice\":true}]",
+                        "13.5"),
+                    Node("n132", "cat-pro6000", "RTX PRO 6000 96GB · Workstation", 1, 1, "amd64", 2.59,
+                        "[{\"gpuCount\":1,\"cpuCores\":12,\"ramGb\":91,\"diskSizeGb\":644,\"hourlyRate\":2.59,\"isSlice\":true}]",
+                        "13.2")));
+            if (req.Method == HttpMethod.Post && path == "/api/instances/create")
+            {
+                body = req.Content!.ReadAsStringAsync().GetAwaiter().GetResult();
+                return FakeHttp.Json(InstanceJson());
+            }
+            return FakeHttp.Text("unexpected", HttpStatusCode.NotFound);
+        });
+        var provider = new GpuTwProvider(new HttpClient(http), Base);
+
+        await provider.CreateWorkspaceAsync(Cred(), Spec());
+
+        using var doc = JsonDocument.Parse(body!);
+        Assert.Equal("n132", doc.RootElement.GetProperty("nodeId").GetString());
     }
 
     [Fact]

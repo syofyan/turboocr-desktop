@@ -51,7 +51,7 @@ public sealed class GpuTwProvider : ICloudProvider
         },
     };
 
-    sealed record NodeCandidate(string NodeId, int CpuCores, int DiskGb, int RamGb, double? HourlyRate);
+    sealed record NodeCandidate(string NodeId, int CpuCores, int DiskGb, int RamGb, double? HourlyRate, string CudaVersion);
 
     readonly HttpClient _http;
     readonly string _baseUrl;
@@ -496,7 +496,7 @@ public sealed class GpuTwProvider : ICloudProvider
                 var ram = Int(offer, "ramGb");
                 if (ram <= 0) ram = Int(node, "rentableRamGb");
                 if (ram <= 0) ram = DefaultShmGb;
-                candidates.Add(new NodeCandidate(nodeId, cpu, disk, ram, Double(offer, "hourlyRate")));
+                candidates.Add(new NodeCandidate(nodeId, cpu, disk, ram, Double(offer, "hourlyRate"), Str(node, "cudaVersion")));
             }
             else if (Int(node, "totalGpus") <= 1)
             {
@@ -506,10 +506,17 @@ public sealed class GpuTwProvider : ICloudProvider
                 if (disk <= 0) disk = defaultDiskGb;
                 var ram = Int(node, "rentableRamGb");
                 if (ram <= 0) ram = DefaultShmGb;
-                candidates.Add(new NodeCandidate(nodeId, cpu, disk, ram, Double(node, "hourlyRate")));
+                candidates.Add(new NodeCandidate(nodeId, cpu, disk, ram, Double(node, "hourlyRate"), Str(node, "cudaVersion")));
             }
         }
-        return candidates.OrderBy(c => c.HourlyRate ?? double.MaxValue).ToList();
+        // Utamakan node dengan CUDA driver 13.2: set engine baked (sm_120 dan
+        // pro6000-ws) dibangun untuk CUDA 13.2, sehingga boot langsung memakai
+        // cache. Node CUDA lain tetap dipilih bila tidak ada kandidat 13.2
+        // (akan rebuild engine di boot).
+        return candidates
+            .OrderBy(c => c.CudaVersion.StartsWith("13.2", StringComparison.Ordinal) ? 0 : 1)
+            .ThenBy(c => c.HourlyRate ?? double.MaxValue)
+            .ToList();
     }
 
     static Dictionary<string, object?> BuildCreateBody(WorkspaceSpec spec, string catalogId, string image, NodeCandidate candidate)
