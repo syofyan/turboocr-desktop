@@ -43,6 +43,47 @@ Contoh untuk Claude Desktop (`~/Library/Application Support/Claude/claude_deskto
 
 Untuk Cursor/Cline, isi `command` dan `env` yang sama pada pengaturan MCP server mereka. Jika `TURBOOCR_SETTINGS_PATH` tidak diisi, MCP membaca lokasi default settings Desktop:
 
+### OpenCode (V2)
+
+OpenCode V2 mendukung MCP lokal lewat `mcp.servers` (bukan `env`, gunakan `environment`).
+
+Tambahkan lewat CLI (disarankan, mempertahankan konfigurasi lain):
+
+```bash
+opencode mcp add turboocr --global \
+  --env TURBOOCR_SETTINGS_PATH="/path/absolut/ke/turboocr.desktop.json" \
+  -- /path/absolut/ke/TurboOcr.Mcp
+```
+
+Atau tambahkan manual di config global `~/.config/opencode/opencode.jsonc` (atau project `opencode.jsonc`):
+
+```jsonc
+{
+  "$schema": "https://opencode.ai/config.json",
+  "mcp": {
+    "servers": {
+      "turboocr": {
+        "type": "local",
+        "command": ["/path/absolut/ke/TurboOcr.Mcp"],
+        "environment": {
+          "TURBOOCR_SETTINGS_PATH": "/path/absolut/ke/turboocr.desktop.json"
+        },
+        "protocol": "legacy"
+      }
+    }
+  }
+}
+```
+
+Catatan OpenCode:
+- Gunakan path absolut pada `command`; kalau ingin memakai `dotnet run --project ...`, set `cwd` ke folder repo.
+- `protocol: "legacy"` disarankan agar OpenCode langsung memakai handshake `initialize` standar (server ini memakai SDK MCP 2.5.0); tanpa itu OpenCode mencoba probe revisi 2026-07-28 lalu fallback.
+- `codemode` default `true`: tools diakses agent lewat Code Mode (mis. `tools.turboocr.scan_input`). Set `"codemode": false` jika ingin tools tampil langsung di native tool list.
+- Perubahan config berlaku live; cek status dengan `opencode mcp list` atau `/mcps` di OpenCode.
+- Tools berbayar tetap butuh `start_ocr(..., confirm=true)`; minta agent menampilkan `scan_input`/`estimate_cost` dulu sebelum konfirmasi.
+
+### Lokasi default settings
+
 - macOS: `~/Library/Application Support/TurboOcrDesktop/turboocr.desktop.json`
 - Windows: `%APPDATA%\TurboOcrDesktop\turboocr.desktop.json`
 - Linux: `~/.config/turboocr-desktop/turboocr.desktop.json`
