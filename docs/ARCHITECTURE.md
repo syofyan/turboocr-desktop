@@ -5,10 +5,10 @@
 Aplikasi desktop .NET 10 + Avalonia 12.1.6 (MVVM, CommunityToolkit.Mvvm) dengan pemisahan ketat:
 
 ```text
-src/TurboOcr.Desktop/
+src/TurboOcr.Core/          class library .NET 10 tanpa dependensi UI (dipakai Desktop dan, nanti, MCP)
   Domain/           model provider-agnostic + perilaku murni (CloudModels, AppSettings, OcrModels, ImageCatalog)
   Application/
-    Ports/          ICloudProvider, ITurboOcrClient/Factory, ISettingsStore, IImageTagService, IFolderPicker
+    Ports/          ICloudProvider, ITurboOcrClient/Factory, ISettingsStore, IImageTagService
     OcrJobService   orkestrasi batch: discovery → buat box → tunggu ready → OCR paralel → tulis output → finally terminate
     InputFileDiscovery, PdfInspector, OcrOutputLayout, CostEstimator
   Infrastructure/
@@ -17,8 +17,12 @@ src/TurboOcr.Desktop/
     RunPod/         RunPodProvider (Pods v2 API, proxy port 8090)
     DockerHub/      DockerHubTagService (tag katalog + fallback)
     Storage/        JsonSettingsStore (0600), AppDataPaths
+
+src/TurboOcr.Desktop/       aplikasi Avalonia (referensi TurboOcr.Core)
+  Application/Ports/  port khusus UI: IFolderPicker, IFolderOpener, IConfirmDialog
+  Infrastructure/Platform/ ShellFolderOpener
   ViewModels/       MainViewModel
-  Views/            MainWindow.axaml, AvaloniaFolderPicker
+  Views/            MainWindow.axaml, AvaloniaFolderPicker, AvaloniaConfirmDialog
 ```
 
 ## UI & navigasi

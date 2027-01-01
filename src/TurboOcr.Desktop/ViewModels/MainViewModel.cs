@@ -5,9 +5,10 @@ using System.Reflection;
 using Avalonia.Media;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
-using TurboOcr.Desktop.Application;
+using TurboOcr.Core.Application;
+using TurboOcr.Core.Application.Ports;
+using TurboOcr.Core.Domain;
 using TurboOcr.Desktop.Application.Ports;
-using TurboOcr.Desktop.Domain;
 
 namespace TurboOcr.Desktop.ViewModels;
 

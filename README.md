@@ -141,7 +141,7 @@ cd turboocr-desktop
 
 dotnet restore TurboOcr.Desktop.sln
 dotnet build TurboOcr.Desktop.sln -c Release --no-restore
-dotnet test tests/TurboOcr.Desktop.Tests/TurboOcr.Desktop.Tests.csproj -c Release --no-build
+dotnet test TurboOcr.Desktop.sln -c Release --no-build
 
 dotnet run --project src/TurboOcr.Desktop -c Release
 ```

@@ -1,0 +1,535 @@
+using System.Diagnostics;
+using System.Globalization;
+using System.Security.Cryptography;
+using TurboOcr.Core.Application.Ports;
+using TurboOcr.Core.Domain;
+
+namespace TurboOcr.Core.Application;
+
+public sealed class OcrJobRequest
+{
+    public ICloudProvider Provider { get; init; } = null!;
+    public ProviderCredential Credential { get; init; } = new();
+    public ComputeOption ComputeOption { get; init; } = null!;
+    public string ImageRef { get; init; } = "";
+    public string InputDirectory { get; init; } = "";
+    public string OutputDirectory { get; init; } = "";
+    public bool IncludeSubfolders { get; init; }
+    public OutputFormat Format { get; init; } = OutputFormat.Both;
+    public int Dpi { get; init; } = 120;
+    public int Concurrency { get; init; } = 12;
+    public TimeSpan ReadyTimeout { get; init; } = TimeSpan.FromMinutes(20);
+    public TimeSpan PollInterval { get; init; } = TimeSpan.FromSeconds(2);
+    public IProgress<JobProgress>? Progress { get; init; }
+}
+
+public sealed class OcrJobException : Exception
+{
+    public OcrJobException(string message) : base(message) { }
+}
+
+/// <summary>
+/// Use-case batch OCR: buat box lewat ICloudProvider (API key TurboOCR acak per sesi),
+/// tunggu /health/ready, proses PDF dengan concurrency terbatas, tulis output,
+/// dan SELALU terminate box di blok finally (sukses, error, cancel, timeout).
+/// </summary>
+public sealed class OcrJobService
+{
+    sealed class RunCounters
+    {
+        public int CompletedFiles;
+        public int CompletedPages;
+        public int ProcessedUnits;
+        public int RequestsCompleted;
+    }
+
+    readonly ITurboOcrClientFactory _clientFactory;
+    readonly Func<TimeSpan, CancellationToken, Task> _delay;
+    readonly Func<string> _apiKeyGenerator;
+
+    public OcrJobService(
+        ITurboOcrClientFactory clientFactory,
+        Func<TimeSpan, CancellationToken, Task>? delay = null,
+        Func<string>? apiKeyGenerator = null)
+    {
+        _clientFactory = clientFactory;
+        _delay = delay ?? Task.Delay;
+        _apiKeyGenerator = apiKeyGenerator ?? GenerateApiKey;
+    }
+
+    public static string GenerateApiKey() =>
+        Convert.ToHexString(RandomNumberGenerator.GetBytes(32)).ToLowerInvariant();
+
+    public static string GenerateWorkspaceName() =>
+        $"turboocr-{DateTime.UtcNow:yyyyMMdd-HHmmss}-{Convert.ToHexString(RandomNumberGenerator.GetBytes(3)).ToLowerInvariant()}";
+
+    static void ValidateRequest(OcrJobRequest request)
+    {
+        if (request is null) throw new ArgumentNullException(nameof(request));
+        if (request.Provider is null) throw new ArgumentException("Provider belum dipilih.", nameof(request));
+        if (request.ComputeOption is null) throw new ArgumentException("GPU belum dipilih.", nameof(request));
+        if (string.IsNullOrWhiteSpace(request.ImageRef)) throw new ArgumentException("Image TurboOCR belum dipilih.", nameof(request));
+        if (string.IsNullOrWhiteSpace(request.InputDirectory)) throw new ArgumentException("Folder input belum dipilih.", nameof(request));
+        if (string.IsNullOrWhiteSpace(request.OutputDirectory)) throw new ArgumentException("Folder hasil belum dipilih.", nameof(request));
+        if (request.Dpi < 50 || request.Dpi > 300)
+            throw new ArgumentOutOfRangeException(nameof(request), "DPI harus di antara 50 dan 300.");
+        if (request.Concurrency < 1 || request.Concurrency > 16)
+            throw new ArgumentOutOfRangeException(nameof(request), "Concurrency harus di antara 1 dan 16.");
+    }
+
+    public async Task<OcrJobSummary> RunAsync(OcrJobRequest request, CancellationToken ct = default)
+    {
+        ValidateRequest(request);
+        var totalSw = Stopwatch.StartNew();
+        var files = InputFileDiscovery.Discover(request.InputDirectory, request.IncludeSubfolders);
+        if (files.Count == 0)
+            return BasicSummary(request, totalSw.Elapsed, "Tidak ada file PDF atau gambar yang didukung di folder input.");
+
+        var layout = new OcrOutputLayout(request.OutputDirectory, request.Format);
+        layout.EnsureDirectories();
+
+        var requestsPerFile = request.Format == OutputFormat.Both ? 2 : 1;
+        var results = new OcrFileResult?[files.Count];
+        var estimates = new int[files.Count];
+        var totalEstimatedPages = 0;
+        var totalPageUnits = 0;
+        var totalRequests = 0;
+        var oversizedCount = 0;
+
+        for (var i = 0; i < files.Count; i++)
+        {
+            var f = files[i];
+            if (f.IsOversized)
+            {
+                oversizedCount++;
+                results[i] = Failed(f, $"Ukuran file melebihi batas 50 MB ({f.SizeBytes / 1024.0 / 1024.0:0.0} MB).");
+                continue;
+            }
+            estimates[i] = f.Kind == InputFileKind.Image
+                ? 1
+                : await EstimatePagesAsync(f.FullPath, ct).ConfigureAwait(false);
+            totalEstimatedPages += estimates[i];
+            totalPageUnits += estimates[i] * requestsPerFile;
+            totalRequests += requestsPerFile;
+        }
+
+        var validCount = files.Count - oversizedCount;
+        if (validCount == 0)
+        {
+            var failed = results.Where(r => r != null).Select(r => r!).ToList();
+            return new OcrJobSummary
+            {
+                Files = failed,
+                TotalFiles = files.Count,
+                FailedFiles = failed.Count,
+                Duration = totalSw.Elapsed,
+                ProviderKey = request.Provider.Key,
+                ComputeOptionTitle = request.ComputeOption.Title,
+                PricePerHour = request.ComputeOption.PricePerHour,
+                FatalError = "Tidak ada file PDF atau gambar yang dapat diproses karena semua file melebihi batas 50 MB.",
+            };
+        }
+
+        var counters = new RunCounters { CompletedFiles = oversizedCount };
+        void Report(string phase, string? currentFile = null) =>
+            request.Progress?.Report(new JobProgress(
+                Volatile.Read(ref counters.CompletedFiles),
+                files.Count,
+                Volatile.Read(ref counters.CompletedPages),
+                totalEstimatedPages,
+                Volatile.Read(ref counters.ProcessedUnits),
+                totalPageUnits,
+                Volatile.Read(ref counters.RequestsCompleted),
+                totalRequests,
+                totalSw.Elapsed,
+                phase,
+                currentFile));
+
+        Report("Menyiapkan box…");
+
+        var boxCreated = false;
+        var cancelled = false;
+        string? fatalError = null;
+        string? cleanupWarning = null;
+        string? workspaceId = null;
+        var boxKey = "";
+        DateTimeOffset? billingStart = null;
+        var billingEnd = DateTimeOffset.UtcNow;
+
+        try
+        {
+            ct.ThrowIfCancellationRequested();
+            boxKey = _apiKeyGenerator();
+            var env = request.Provider.BuildEnvironment(boxKey);
+            // Desktop yang menentukan ukuran pool pipeline berdasarkan VRAM GPU terpilih
+            // (override eksplisit; entrypoint image memakai env ini bila ada).
+            env["PIPELINE_POOL_SIZE"] = request.ComputeOption.PipelinePoolSize.ToString(CultureInfo.InvariantCulture);
+            var spec = new WorkspaceSpec
+            {
+                Name = GenerateWorkspaceName(),
+                Image = request.ImageRef,
+                ComputeOptionKey = request.ComputeOption.Key,
+                Environment = env,
+                DiskGb = 50,
+                ExposedPort = 8090,
+            };
+            var createRequestedAt = DateTimeOffset.UtcNow;
+            var workspace = await request.Provider.CreateWorkspaceAsync(request.Credential, spec, ct).ConfigureAwait(false);
+            // RunPod menagih sejak pod dibuat/di-request; SaladCloud baru menagih sejak
+            // container mulai (state Starting), yang diambil setelah box merespons.
+            billingStart = workspace.CreatedAtUtc ?? (request.Provider.BillsFromRequestStart ? createRequestedAt : null);
+            boxCreated = true;
+            workspaceId = workspace.Id;
+            if (string.IsNullOrWhiteSpace(workspaceId))
+                throw new OcrJobException("Provider tidak mengembalikan ID box.");
+
+            var proxyUrl = await EnsureProxyUrlAsync(request, workspace, ct).ConfigureAwait(false);
+            Report("Menunggu box siap…");
+            var client = _clientFactory.Create(proxyUrl, boxKey, request.Provider.BuildProxyHeaders(request.Credential));
+            var waitTimeline = await WaitReadyAsync(client, request, workspaceId, ct).ConfigureAwait(false);
+            if (!billingStart.HasValue && !request.Provider.BillsFromRequestStart)
+                billingStart = waitTimeline.ContainerStartedAtUtc ?? waitTimeline.UrlReachableAtUtc;
+            ct.ThrowIfCancellationRequested();
+
+            Report("Memproses OCR…");
+            var semaphore = new SemaphoreSlim(Math.Clamp(request.Concurrency, 1, 16));
+            var tasks = new List<Task>(validCount);
+            for (var i = 0; i < files.Count; i++)
+            {
+                if (results[i] != null) continue;
+                var idx = i;
+                tasks.Add(Task.Run(async () =>
+                {
+                    var entry = files[idx];
+                    await semaphore.WaitAsync(ct).ConfigureAwait(false);
+                    var finished = false;
+                    try
+                    {
+                        var result = await ProcessOneAsync(
+                            client, layout, request, entry, estimates[idx], counters, totalPageUnits, totalRequests,
+                            files.Count, totalSw, Report, ct).ConfigureAwait(false);
+                        results[idx] = result;
+                        Interlocked.Add(ref counters.CompletedPages, result.Success && result.Pages > 0 ? result.Pages : estimates[idx]);
+                        finished = true;
+                    }
+                    catch (OperationCanceledException) when (ct.IsCancellationRequested)
+                    {
+                        throw;
+                    }
+                    catch (Exception ex)
+                    {
+                        results[idx] = Failed(entry, ex.Message);
+                        Interlocked.Add(ref counters.CompletedPages, estimates[idx]);
+                        finished = true;
+                    }
+                    finally
+                    {
+                        semaphore.Release();
+                        if (finished)
+                        {
+                            Interlocked.Increment(ref counters.CompletedFiles);
+                            Report("Memproses OCR…", entry.RelativePath);
+                        }
+                    }
+                }, ct));
+            }
+
+            try
+            {
+                await Task.WhenAll(tasks).ConfigureAwait(false);
+            }
+            catch (OperationCanceledException) when (ct.IsCancellationRequested)
+            {
+                cancelled = true;
+            }
+        }
+        catch (OperationCanceledException) when (ct.IsCancellationRequested)
+        {
+            cancelled = true;
+        }
+        catch (Exception ex)
+        {
+            fatalError = ex.Message;
+        }
+        finally
+        {
+            if (boxCreated && !string.IsNullOrWhiteSpace(workspaceId))
+            {
+                Report("Menghapus box…");
+                cleanupWarning = await CleanupAsync(request.Provider, request.Credential, workspaceId).ConfigureAwait(false);
+            }
+            billingEnd = DateTimeOffset.UtcNow;
+        }
+
+        var finalFiles = results.Where(r => r != null).Select(r => r!).ToList();
+        var billingDuration = billingStart.HasValue && billingEnd > billingStart.Value
+            ? billingEnd - billingStart.Value
+            : TimeSpan.Zero;
+
+        return new OcrJobSummary
+        {
+            Files = finalFiles,
+            TotalFiles = files.Count,
+            SucceededFiles = finalFiles.Count(f => f.Success),
+            FailedFiles = finalFiles.Count(f => !f.Success),
+            TotalPages = finalFiles.Where(f => f.Success).Sum(f => f.Pages),
+            TablePages = finalFiles.Where(f => f.Success).Sum(f => f.TablePages),
+            Tables = finalFiles.Where(f => f.Success).Sum(f => f.Tables),
+            ZeroTableFiles = finalFiles.Count(f => f.Success && f.TablePages == 0),
+            Duration = totalSw.Elapsed,
+            BillingDuration = billingDuration,
+            EstimatedCostUsd = CostEstimator.EstimateUsd(request.ComputeOption.PricePerHour, billingDuration),
+            ProviderKey = request.Provider.Key,
+            ComputeOptionTitle = request.ComputeOption.Title,
+            PricePerHour = request.ComputeOption.PricePerHour,
+            Cancelled = cancelled,
+            BoxCreated = boxCreated,
+            FatalError = fatalError,
+            CleanupWarning = cleanupWarning,
+        };
+    }
+
+    async Task<OcrFileResult> ProcessOneAsync(
+        ITurboOcrClient client,
+        OcrOutputLayout layout,
+        OcrJobRequest request,
+        InputFileEntry entry,
+        int pageEstimate,
+        RunCounters counters,
+        int totalPageUnits,
+        int totalRequests,
+        int totalFiles,
+        Stopwatch totalSw,
+        Action<string, string?> report,
+        CancellationToken ct)
+    {
+        var sw = Stopwatch.StartNew();
+        var rel = entry.RelativePath;
+        var jsonPath = "";
+        var mdPath = "";
+        var pages = 0;
+        var tablePages = 0;
+        var tables = 0;
+        var requests = 0;
+
+        void ReportProgress()
+        {
+            report("Memproses OCR…", rel);
+        }
+
+        try
+        {
+            if (request.Format is OutputFormat.Markdown or OutputFormat.Both)
+            {
+                var md = entry.Kind == InputFileKind.Image
+                    ? await client.RecognizeImageMarkdownAsync(entry.FullPath, ct).ConfigureAwait(false)
+                    : await client.RecognizeMarkdownAsync(entry.FullPath, request.Dpi, ct).ConfigureAwait(false);
+                mdPath = layout.MarkdownPathFor(rel);
+                await OcrOutputLayout.WriteTextAsync(mdPath, md.Markdown, ct).ConfigureAwait(false);
+                requests++;
+                Interlocked.Add(ref counters.ProcessedUnits, pageEstimate);
+                Interlocked.Increment(ref counters.RequestsCompleted);
+                ReportProgress();
+                pages = md.PageCount > 0 ? md.PageCount : pageEstimate;
+                tablePages = md.TablePageCount;
+                tables = CountOccurrences(md.Markdown, "<table");
+            }
+
+            if (request.Format is OutputFormat.Json or OutputFormat.Both)
+            {
+                var json = entry.Kind == InputFileKind.Image
+                    ? await client.RecognizeImageJsonAsync(entry.FullPath, ct).ConfigureAwait(false)
+                    : await client.RecognizeJsonAsync(entry.FullPath, request.Dpi, ct).ConfigureAwait(false);
+                jsonPath = layout.JsonPathFor(rel);
+                await OcrOutputLayout.WriteTextAsync(jsonPath, json.RawJson, ct).ConfigureAwait(false);
+                requests++;
+                Interlocked.Add(ref counters.ProcessedUnits, pageEstimate);
+                Interlocked.Increment(ref counters.RequestsCompleted);
+                ReportProgress();
+                pages = json.PageCount > 0 ? json.PageCount : (pages > 0 ? pages : pageEstimate);
+                tablePages = Math.Max(tablePages, json.TablePageCount);
+                tables = request.Format == OutputFormat.Both
+                    ? Math.Max(tables, json.TableCount)
+                    : json.TableCount;
+            }
+
+            var warning = tablePages == 0
+                ? "0 tabel terdeteksi — dokumen mungkin bukan dokumen bertabel atau OCR gagal mendeteksi tabel."
+                : null;
+            return new OcrFileResult
+            {
+                RelativePath = rel,
+                FullPath = entry.FullPath,
+                Success = true,
+                Pages = pages,
+                TablePages = tablePages,
+                Tables = tables,
+                Requests = requests,
+                Warning = warning,
+                JsonOutputPath = jsonPath,
+                MarkdownOutputPath = mdPath,
+                Duration = sw.Elapsed,
+            };
+        }
+        catch (OperationCanceledException) when (ct.IsCancellationRequested)
+        {
+            throw;
+        }
+        catch (Exception ex)
+        {
+            return new OcrFileResult
+            {
+                RelativePath = rel,
+                FullPath = entry.FullPath,
+                Success = false,
+                Error = ex.Message,
+                Requests = requests,
+                JsonOutputPath = jsonPath,
+                MarkdownOutputPath = mdPath,
+                Duration = sw.Elapsed,
+            };
+        }
+    }
+
+    async Task<string> EnsureProxyUrlAsync(OcrJobRequest request, CloudWorkspace workspace, CancellationToken ct)
+    {
+        var url = workspace.ProxyBaseUrl;
+        if (!string.IsNullOrWhiteSpace(url)) return url;
+        var deadline = DateTimeOffset.UtcNow + request.ReadyTimeout;
+        while (string.IsNullOrWhiteSpace(url))
+        {
+            ct.ThrowIfCancellationRequested();
+            if (DateTimeOffset.UtcNow >= deadline)
+                throw new OcrJobException("Box tidak memberikan URL proxy sampai batas waktu habis.");
+            await _delay(request.PollInterval, ct).ConfigureAwait(false);
+            var refreshed = await request.Provider.GetWorkspaceAsync(request.Credential, workspace.Id, ct).ConfigureAwait(false);
+            url = refreshed?.ProxyBaseUrl ?? "";
+        }
+        return url;
+    }
+
+    async Task<(DateTimeOffset UrlReachableAtUtc, DateTimeOffset? ContainerStartedAtUtc)> WaitReadyAsync(
+        ITurboOcrClient client, OcrJobRequest request, string workspaceId, CancellationToken ct)
+    {
+        var deadline = DateTimeOffset.UtcNow + request.ReadyTimeout;
+        var urlReachableAt = default(DateTimeOffset);
+        DateTimeOffset? containerStartedAt = null;
+        var containerStartChecked = false;
+
+        async Task<DateTimeOffset?> TryGetContainerStartedAsync()
+        {
+            try
+            {
+                return await request.Provider.GetContainerStartedAtUtcAsync(request.Credential, workspaceId, ct).ConfigureAwait(false);
+            }
+            catch (OperationCanceledException) when (ct.IsCancellationRequested)
+            {
+                throw;
+            }
+            catch
+            {
+                return null; // best-effort; fallback ke waktu URL merespons
+            }
+        }
+
+        while (true)
+        {
+            ct.ThrowIfCancellationRequested();
+            if (urlReachableAt == default && await client.CheckLiveAsync(ct).ConfigureAwait(false))
+            {
+                urlReachableAt = DateTimeOffset.UtcNow;
+                if (!request.Provider.BillsFromRequestStart && !containerStartChecked)
+                {
+                    containerStartChecked = true;
+                    containerStartedAt = await TryGetContainerStartedAsync().ConfigureAwait(false);
+                }
+            }
+            if (await client.CheckReadyAsync(ct).ConfigureAwait(false))
+            {
+                if (urlReachableAt == default) urlReachableAt = DateTimeOffset.UtcNow;
+                if (!request.Provider.BillsFromRequestStart && containerStartedAt == null)
+                    containerStartedAt = await TryGetContainerStartedAsync().ConfigureAwait(false);
+                return (urlReachableAt, containerStartedAt);
+            }
+            if (DateTimeOffset.UtcNow >= deadline)
+                throw new OcrJobException($"Box tidak siap (/health/ready) dalam {request.ReadyTimeout.TotalMinutes:0.#} menit.");
+            await _delay(request.PollInterval, ct).ConfigureAwait(false);
+        }
+    }
+
+    /// <summary>
+    /// Seragam untuk semua provider: box/container/workspace LANGSUNG dihapus (terminate/delete),
+    /// bukan sekadar di-stop. Retry 3x; jika tetap gagal, laporkan agar user menghapus manual.
+    /// </summary>
+    async Task<string?> CleanupAsync(ICloudProvider provider, ProviderCredential credential, string workspaceId)
+    {
+        Exception? last = null;
+        for (var attempt = 1; attempt <= 3; attempt++)
+        {
+            try
+            {
+                await provider.TerminateWorkspaceAsync(credential, workspaceId, CancellationToken.None).ConfigureAwait(false);
+                return null;
+            }
+            catch (Exception ex)
+            {
+                last = ex;
+                if (attempt < 3)
+                {
+                    try { await _delay(TimeSpan.FromMilliseconds(200), CancellationToken.None).ConfigureAwait(false); }
+                    catch { /* best effort */ }
+                }
+            }
+        }
+
+        return $"GAGAL menghapus box {workspaceId} setelah 3 percobaan: {last?.Message}. Silakan hapus secara manual melalui dashboard provider.";
+    }
+
+    static async Task<int> EstimatePagesAsync(string path, CancellationToken ct)
+    {
+        try
+        {
+            var count = await PdfInspector.CountPagesAsync(path, ct).ConfigureAwait(false);
+            return count > 0 ? count : 1;
+        }
+        catch (OperationCanceledException) when (ct.IsCancellationRequested)
+        {
+            throw;
+        }
+        catch
+        {
+            return 1;
+        }
+    }
+
+    static OcrFileResult Failed(InputFileEntry entry, string error) => new()
+    {
+        RelativePath = entry.RelativePath,
+        FullPath = entry.FullPath,
+        Success = false,
+        Error = error,
+    };
+
+    static OcrJobSummary BasicSummary(OcrJobRequest request, TimeSpan duration, string fatalError) => new()
+    {
+        TotalFiles = 0,
+        Duration = duration,
+        ProviderKey = request.Provider.Key,
+        ComputeOptionTitle = request.ComputeOption.Title,
+        PricePerHour = request.ComputeOption.PricePerHour,
+        FatalError = fatalError,
+    };
+
+    static int CountOccurrences(string text, string needle)
+    {
+        if (string.IsNullOrEmpty(text) || string.IsNullOrEmpty(needle)) return 0;
+        var count = 0;
+        var index = 0;
+        while ((index = text.IndexOf(needle, index, StringComparison.OrdinalIgnoreCase)) >= 0)
+        {
+            count++;
+            index += needle.Length;
+        }
+        return count;
+    }
+}
