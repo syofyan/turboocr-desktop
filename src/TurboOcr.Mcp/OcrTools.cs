@@ -62,7 +62,7 @@ public sealed class OcrTools
         [Description("Concurrency 1-16 (default 12).")] int concurrency = 12,
         [Description("Provider: 'salad', 'runpod', atau 'gputw'. Kosongkan untuk memakai settings.")] string? provider = null,
         [Description("Key GPU (lihat list_providers_gpus). Kosongkan untuk preset Standar provider: SaladCloud sm120-5080, RunPod sm120-pro4000, GPUtw sm89-4090. Cepat: sm120-5090 / sm120-pro4500 / sm120-5090; GPUtw manual: sm120-pro6000.")] string? gpu = null,
-        [Description("Tag image Docker tertentu (mis. 'v1.0.6'). Kosongkan untuk otomatis memakai tag terbaru.")] string? imageTag = null,
+        [Description("Tag image Docker tertentu (mis. 'v1.0.7'). Kosongkan untuk otomatis memakai tag terbaru.")] string? imageTag = null,
         [Description("Sertakan subfolder input (default false).")] bool includeSubfolders = false,
         [Description("Harus true untuk mengonfirmasi job berbayar akan dijalankan.")] bool confirm = false,
         CancellationToken cancellationToken = default) =>
