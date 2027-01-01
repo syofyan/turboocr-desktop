@@ -50,7 +50,7 @@ Pengaturan lanjutan:
 
 ## Kemampuan OCR
 
-- **Model OCR:** small (`OCR_MODEL=small`).
+- **Model OCR:** PP-OCRv6 tier `small` (`OCR_MODEL=small`), mengikuti engine bawaan [TurboOCR](https://github.com/aiptimizer/TurboOCR).
 - **Resolusi deteksi:** sisi maksimum 1920 px (`DET_MAX_SIDE_LIMIT=1920`).
 - **Pengenalan tabel:** SLANeXt (`TABLE_BACKEND=slanext`).
 - **Rumus ilmiah:** fitur formula tidak diaktifkan. Dokumen yang berisi rumus ilmiah tidak didukung.
