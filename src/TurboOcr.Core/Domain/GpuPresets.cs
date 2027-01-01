@@ -7,11 +7,23 @@ public static class GpuPresets
     public const string SaladCepatKey = "sm120-5090";
     public const string RunPodStandarKey = "sm120-pro4000";
     public const string RunPodCepatKey = "sm120-pro4500";
+    public const string GpuTwStandarKey = "sm89-4090";
+    public const string GpuTwCepatKey = "sm120-5090";
     public const string SaladPresetPriority = "medium";
 
     public static string StandarKey(string providerKey) =>
-        providerKey.Equals("runpod", StringComparison.OrdinalIgnoreCase) ? RunPodStandarKey : SaladStandarKey;
+        providerKey.ToLowerInvariant() switch
+        {
+            "runpod" => RunPodStandarKey,
+            "gputw" => GpuTwStandarKey,
+            _ => SaladStandarKey,
+        };
 
     public static string CepatKey(string providerKey) =>
-        providerKey.Equals("runpod", StringComparison.OrdinalIgnoreCase) ? RunPodCepatKey : SaladCepatKey;
+        providerKey.ToLowerInvariant() switch
+        {
+            "runpod" => RunPodCepatKey,
+            "gputw" => GpuTwCepatKey,
+            _ => SaladCepatKey,
+        };
 }

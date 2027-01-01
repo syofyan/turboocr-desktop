@@ -19,6 +19,7 @@ public static class ProviderCredentialResolver
             settings.SaladCountryCodes,
             settings.SaladPriority,
             settings.RunPodApiKey,
+            settings.GpuTwApiKey,
             out credential,
             out error);
 
@@ -30,6 +31,29 @@ public static class ProviderCredentialResolver
         string saladCountryCodes,
         string saladPriority,
         string runPodApiKey,
+        out ProviderCredential credential,
+        out string error) =>
+        TryBuild(
+            provider,
+            saladApiKey,
+            saladOrganization,
+            saladProject,
+            saladCountryCodes,
+            saladPriority,
+            runPodApiKey,
+            "",
+            out credential,
+            out error);
+
+    public static bool TryBuild(
+        ICloudProvider provider,
+        string saladApiKey,
+        string saladOrganization,
+        string saladProject,
+        string saladCountryCodes,
+        string saladPriority,
+        string runPodApiKey,
+        string gpuTwApiKey,
         out ProviderCredential credential,
         out string error)
     {
@@ -56,6 +80,12 @@ public static class ProviderCredentialResolver
         {
             if (string.IsNullOrWhiteSpace(runPodApiKey)) { error = "API key RunPod belum diisi."; return false; }
             credential = new ProviderCredential { ApiKey = runPodApiKey.Trim() };
+            return true;
+        }
+        if (provider.Key.Equals("gputw", StringComparison.OrdinalIgnoreCase))
+        {
+            if (string.IsNullOrWhiteSpace(gpuTwApiKey)) { error = "API key GPUtw belum diisi."; return false; }
+            credential = new ProviderCredential { ApiKey = gpuTwApiKey.Trim() };
             return true;
         }
         error = $"Provider tidak dikenali: {provider.Key}";

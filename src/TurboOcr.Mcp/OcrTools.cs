@@ -39,15 +39,15 @@ public sealed class OcrTools
         CancellationToken cancellationToken = default) =>
         ExecuteAsync(() => _service.ScanInputAsync(inputDirectory, includeSubfolders, cancellationToken));
 
-    [McpServerTool, Description("Daftar provider GPU (SaladCloud/RunPod), GPU yang tersedia, harga live/estimasi, stok, dan tag image Docker terbaru. Tidak menampilkan API key.")]
+    [McpServerTool, Description("Daftar provider GPU (SaladCloud/RunPod/GPUtw), GPU yang tersedia, harga live/estimasi, stok, dan tag image Docker terbaru. Tidak menampilkan API key.")]
     public Task<string> ListProvidersGpus(CancellationToken cancellationToken = default) =>
         ExecuteAsync(() => _service.ListProvidersGpusAsync(cancellationToken));
 
     [McpServerTool, Description("Estimasi jumlah file/halaman dan tarif per jam untuk provider/GPU terpilih sebelum menjalankan OCR berbayar.")]
     public Task<string> EstimateCost(
         [Description("Path folder input.")] string inputDirectory,
-        [Description("Provider: 'salad' atau 'runpod'. Kosongkan untuk memakai settings.")] string? provider = null,
-        [Description("Key GPU (lihat list_providers_gpus). Kosongkan untuk preset Standar provider: SaladCloud sm120-5080, RunPod sm120-pro4000. Cepat: sm120-5090 / sm120-pro4500.")] string? gpu = null,
+        [Description("Provider: 'salad', 'runpod', atau 'gputw'. Kosongkan untuk memakai settings.")] string? provider = null,
+        [Description("Key GPU (lihat list_providers_gpus). Kosongkan untuk preset Standar provider: SaladCloud sm120-5080, RunPod sm120-pro4000, GPUtw sm89-4090. Cepat: sm120-5090 / sm120-pro4500 / sm120-5090; GPUtw manual: sm120-pro6000.")] string? gpu = null,
         [Description("Format output: 'json', 'markdown', atau 'both' (default markdown).")] string format = "markdown",
         [Description("Sertakan subfolder input (default false).")] bool includeSubfolders = false,
         CancellationToken cancellationToken = default) =>
@@ -60,9 +60,9 @@ public sealed class OcrTools
         [Description("Format output: 'json', 'markdown', atau 'both' (default markdown).")] string format = "markdown",
         [Description("DPI 50-300 (default 120).")] int dpi = 120,
         [Description("Concurrency 1-16 (default 12).")] int concurrency = 12,
-        [Description("Provider: 'salad' atau 'runpod'. Kosongkan untuk memakai settings.")] string? provider = null,
-        [Description("Key GPU (lihat list_providers_gpus). Kosongkan untuk preset Standar provider: SaladCloud sm120-5080, RunPod sm120-pro4000. Cepat: sm120-5090 / sm120-pro4500.")] string? gpu = null,
-        [Description("Tag image Docker tertentu (mis. 'v1.0.5'). Kosongkan untuk otomatis memakai tag terbaru.")] string? imageTag = null,
+        [Description("Provider: 'salad', 'runpod', atau 'gputw'. Kosongkan untuk memakai settings.")] string? provider = null,
+        [Description("Key GPU (lihat list_providers_gpus). Kosongkan untuk preset Standar provider: SaladCloud sm120-5080, RunPod sm120-pro4000, GPUtw sm89-4090. Cepat: sm120-5090 / sm120-pro4500 / sm120-5090; GPUtw manual: sm120-pro6000.")] string? gpu = null,
+        [Description("Tag image Docker tertentu (mis. 'v1.0.8'). Kosongkan untuk otomatis memakai tag terbaru.")] string? imageTag = null,
         [Description("Sertakan subfolder input (default false).")] bool includeSubfolders = false,
         [Description("Harus true untuk mengonfirmasi job berbayar akan dijalankan.")] bool confirm = false,
         CancellationToken cancellationToken = default) =>

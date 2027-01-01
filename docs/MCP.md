@@ -9,7 +9,7 @@
 - Transport: **stdio** — stdout khusus protokol MCP, seluruh log ke stderr.
 - Kredensial: membaca `turboocr.desktop.json` yang sama dengan Desktop app, atau override lewat environment variable.
 - **Default format:** `markdown` jika parameter `format` tidak diisi (`json`/`both` dapat dipilih eksplisit).
-- **Default GPU:** jika parameter `gpu` tidak diisi, MCP memakai preset **Standar** sesuai provider: SaladCloud `sm120-5080` (RTX 5080, priority medium) atau RunPod `sm120-pro4000` (RTX PRO 4000 Blackwell). Sebutkan `gpu` untuk memilih GPU tertentu/preset Cepat (`sm120-5090` atau `sm120-pro4500`); priority SaladCloud untuk GPU eksplisit mengikuti settings (`saladPriority`).
+- **Default GPU:** jika parameter `gpu` tidak diisi, MCP memakai preset **Standar** sesuai provider: SaladCloud `sm120-5080` (RTX 5080, priority medium), RunPod `sm120-pro4000` (RTX PRO 4000 Blackwell), atau GPUtw `sm89-4090` (RTX 4090). Sebutkan `gpu` untuk memilih GPU tertentu/preset Cepat (`sm120-5090`, `sm120-pro4500`, atau `sm120-5090` untuk GPUtw). GPUtw juga menyediakan pilihan manual `sm120-pro6000` (RTX PRO 6000 96GB); DGX Spark 128GB belum didukung karena ARM64. Priority SaladCloud untuk GPU eksplisit mengikuti settings (`saladPriority`).
 - Satu job aktif pada satu waktu; lock file yang sama dipakai Desktop dan MCP.
 - Box GPU tetap dihapus otomatis di blok `finally` (sukses, gagal, cancel, timeout).
 
@@ -116,15 +116,16 @@ Catatan OpenCode:
 | Variable | Fungsi |
 |---|---|
 | `TURBOOCR_SETTINGS_PATH` | Path file settings JSON |
-| `TURBOOCR_PROVIDER` | Override provider (`salad` / `runpod`) |
+| `TURBOOCR_PROVIDER` | Override provider (`salad` / `runpod` / `gputw`) |
 | `TURBOOCR_RUNPOD_API_KEY` | Override API key RunPod |
+| `TURBOOCR_GPUTW_API_KEY` | Override API key GPUtw |
 | `TURBOOCR_SALAD_API_KEY` | Override API key SaladCloud |
 | `TURBOOCR_SALAD_ORGANIZATION` | Override organisasi SaladCloud |
 | `TURBOOCR_SALAD_PROJECT` | Override proyek SaladCloud |
 | `TURBOOCR_SALAD_COUNTRY_CODES` | Override daftar country codes |
 | `TURBOOCR_SALAD_PRIORITY` | Override priority SaladCloud |
 
-API key **tidak pernah** dikembalikan oleh tool. Untuk mengisi kredensial, gunakan Desktop app (halaman Provider GPU) atau file settings/env lokal — jangan mengirim API key melalui chat/agent.
+Untuk GPUtw, buat API key dengan scope `catalog:read`, `instances:read`, `instances:create`, `instances:manage`, dan `ports:manage`. API key **tidak pernah** dikembalikan oleh tool. Untuk mengisi kredensial, gunakan Desktop app (halaman Provider GPU) atau file settings/env lokal — jangan mengirim API key melalui chat/agent.
 
 ## Tools
 
@@ -172,4 +173,4 @@ read_result(job_id="job-...", relative_path="markdown/01-faktur.md", max_chars=2
 - **Satu job aktif**: lock file `ocr-job.lock` di folder data aplikasi mencegah Desktop dan MCP menjalankan box bersamaan.
 - **Orphan cleanup**: saat MCP start, jika ada state job lama (`mcp-job-state.json`) dan lock bebas, MCP mencoba menghapus box lama lewat provider sebelum melayani request.
 - **Path**: `read_result` hanya mengizinkan file `.md`/`.json` di dalam folder output job; path traversal ditolak.
-- **Privasi**: dokumen tetap diunggah ke GPU cloud (SaladCloud/RunPod). Agent akan membaca hasil OCR; gunakan hanya untuk data yang diizinkan.
+- **Privasi**: dokumen tetap diunggah ke GPU cloud (SaladCloud/RunPod/GPUtw). Agent akan membaca hasil OCR; gunakan hanya untuk data yang diizinkan.

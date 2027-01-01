@@ -22,6 +22,7 @@ public class SettingsStoreTests : IDisposable
         {
             ProviderKey = "runpod",
             RunPodApiKey = "rp-secret",
+            GpuTwApiKey = "gt-secret",
             SaladApiKey = "salad-secret",
             SaladOrganization = "my-org",
             SaladProject = "proj",
@@ -42,6 +43,7 @@ public class SettingsStoreTests : IDisposable
 
         Assert.Equal("runpod", loaded.ProviderKey);
         Assert.Equal("rp-secret", loaded.RunPodApiKey);
+        Assert.Equal("gt-secret", loaded.GpuTwApiKey);
         Assert.Equal("salad-secret", loaded.SaladApiKey);
         Assert.Equal("my-org", loaded.SaladOrganization);
         Assert.Equal("proj", loaded.SaladProject);
@@ -83,7 +85,7 @@ public class SettingsStoreTests : IDisposable
         var loaded = store.Load();
 
         Assert.Equal("salad", loaded.ProviderKey);
-        Assert.Equal("v1.0.5", loaded.ImageTag);
+        Assert.Equal("v1.0.8", loaded.ImageTag);
         Assert.Equal(120, loaded.Dpi);
         Assert.Equal(12, loaded.Concurrency);
     }
@@ -97,7 +99,7 @@ public class SettingsStoreTests : IDisposable
 
         var loaded = new JsonSettingsStore(path).Load();
 
-        Assert.Equal("v1.0.5", loaded.ImageTag);
+        Assert.Equal("v1.0.8", loaded.ImageTag);
     }
 
     [Fact]

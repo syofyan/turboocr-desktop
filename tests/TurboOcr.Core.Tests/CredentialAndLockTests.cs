@@ -1,5 +1,6 @@
 using TurboOcr.Core.Application;
 using TurboOcr.Core.Domain;
+using TurboOcr.Core.Infrastructure.GpuTw;
 using TurboOcr.Core.Infrastructure.RunPod;
 using TurboOcr.Core.Infrastructure.Salad;
 using TurboOcr.Core.Infrastructure.Storage;
@@ -54,6 +55,12 @@ public class CredentialAndLockTests : IDisposable
         var rpSettings = new AppSettings { RunPodApiKey = " rp-key " };
         Assert.True(ProviderCredentialResolver.TryBuild(runpod, rpSettings, out var rc, out _));
         Assert.Equal("rp-key", rc.ApiKey);
+
+        var gputw = new GpuTwProvider(new HttpClient(), "https://gputw.ai/api");
+        var gtSettings = new AppSettings { GpuTwApiKey = " gt-key " };
+        Assert.True(ProviderCredentialResolver.TryBuild(gputw, gtSettings, out var gc, out var gtErr));
+        Assert.Equal("", gtErr);
+        Assert.Equal("gt-key", gc.ApiKey);
     }
 
     [Fact]
@@ -70,5 +77,9 @@ public class CredentialAndLockTests : IDisposable
         var runpod = new RunPodProvider(new HttpClient(), "https://rest.runpod.io/v1");
         Assert.False(ProviderCredentialResolver.TryBuild(runpod, new AppSettings(), out _, out var err3));
         Assert.Contains("API key RunPod", err3);
+
+        var gputw = new GpuTwProvider(new HttpClient(), "https://gputw.ai/api");
+        Assert.False(ProviderCredentialResolver.TryBuild(gputw, new AppSettings(), out _, out var err4));
+        Assert.Contains("API key GPUtw", err4);
     }
 }

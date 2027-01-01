@@ -5,6 +5,7 @@ public sealed class AppSettings
     public string ProviderKey { get; set; } = "salad";
 
     public string RunPodApiKey { get; set; } = "";
+    public string GpuTwApiKey { get; set; } = "";
 
     // SaladCloud: apiKey + org + project + daftar negara yang diizinkan.
     public string SaladApiKey { get; set; } = "";

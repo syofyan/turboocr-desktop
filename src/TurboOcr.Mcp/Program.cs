@@ -4,6 +4,7 @@ using Microsoft.Extensions.Logging;
 using TurboOcr.Core.Application;
 using TurboOcr.Core.Application.Ports;
 using TurboOcr.Core.Infrastructure.DockerHub;
+using TurboOcr.Core.Infrastructure.GpuTw;
 using TurboOcr.Core.Infrastructure.Ocr;
 using TurboOcr.Core.Infrastructure.RunPod;
 using TurboOcr.Core.Infrastructure.Salad;
@@ -27,6 +28,7 @@ ICloudProvider[] providers =
 {
     new SaladCloudProvider(apiHttp),
     new RunPodProvider(apiHttp),
+    new GpuTwProvider(apiHttp),
 };
 var tags = new DockerHubTagService(dockerHttp);
 var jobService = new OcrJobService(new TurboOcrClientFactory(ocrHttp, new TurboOcrClientOptions()));

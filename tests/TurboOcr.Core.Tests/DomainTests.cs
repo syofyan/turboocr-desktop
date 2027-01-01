@@ -30,13 +30,25 @@ public class DomainTests
         var s = new AppSettings();
 
         Assert.Equal("salad", s.ProviderKey);
-        Assert.Equal("v1.0.5", s.ImageTag);
+        Assert.Equal("v1.0.8", s.ImageTag);
         Assert.Equal(120, s.Dpi);
         Assert.Equal(12, s.Concurrency);
         Assert.Equal("markdown", s.OutputFormat);
         Assert.False(s.IncludeSubfolders);
         Assert.Equal("default", s.SaladProject);
         Assert.Equal("medium", s.SaladPriority);
+        Assert.Equal("", s.GpuTwApiKey);
+    }
+
+    [Fact]
+    public void GpuPresets_GpuTw_Uses4090StandarAnd5090Cepat()
+    {
+        Assert.Equal("sm89-4090", GpuPresets.StandarKey("gputw"));
+        Assert.Equal("sm120-5090", GpuPresets.CepatKey("gputw"));
+        Assert.Equal("sm120-5080", GpuPresets.StandarKey("salad"));
+        Assert.Equal("sm120-5090", GpuPresets.CepatKey("salad"));
+        Assert.Equal("sm120-pro4000", GpuPresets.StandarKey("runpod"));
+        Assert.Equal("sm120-pro4500", GpuPresets.CepatKey("runpod"));
     }
 
     [Theory]
@@ -70,9 +82,9 @@ public class DomainTests
     }
 
     [Fact]
-    public void ImageCatalog_Default_RecommendsV104WithBuildRef()
+    public void ImageCatalog_Default_RecommendsV106WithBuildRef()
     {
-        Assert.Equal("kapteng/dtractor-turboocr:v1.0.5", ImageCatalog.BuildImageRef("v1.0.5"));
+        Assert.Equal("kapteng/dtractor-turboocr:v1.0.8", ImageCatalog.BuildImageRef("v1.0.8"));
         Assert.NotEmpty(ImageCatalog.FallbackTags);
         Assert.Contains(ImageCatalog.FallbackTags, t => t.Name == ImageCatalog.FallbackTag);
     }

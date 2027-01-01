@@ -179,6 +179,7 @@ public sealed class OcrMcpService
         var s = _settingsStore.Load();
         s.ProviderKey = EnvOr("TURBOOCR_PROVIDER", s.ProviderKey);
         s.RunPodApiKey = EnvOr("TURBOOCR_RUNPOD_API_KEY", s.RunPodApiKey);
+        s.GpuTwApiKey = EnvOr("TURBOOCR_GPUTW_API_KEY", s.GpuTwApiKey);
         s.SaladApiKey = EnvOr("TURBOOCR_SALAD_API_KEY", s.SaladApiKey);
         s.SaladOrganization = EnvOr("TURBOOCR_SALAD_ORGANIZATION", s.SaladOrganization);
         s.SaladProject = EnvOr("TURBOOCR_SALAD_PROJECT", s.SaladProject);

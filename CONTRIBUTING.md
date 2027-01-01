@@ -1,6 +1,6 @@
 # Berkontribusi ke TurboOCR Desktop
 
-Terima kasih sudah ingin membantu. Proyek ini adalah aplikasi desktop .NET 10 + Avalonia untuk OCR batch PDF dan gambar bertabel dengan GPU cloud (SaladCloud/RunPod), ditambah MCP server lokal `TurboOcr.Mcp` untuk AI Agent.
+Terima kasih sudah ingin membantu. Proyek ini adalah aplikasi desktop .NET 10 + Avalonia untuk OCR batch PDF dan gambar bertabel dengan GPU cloud (SaladCloud/RunPod/GPUtw), ditambah MCP server lokal `TurboOcr.Mcp` untuk AI Agent.
 
 ## Persiapan development
 
@@ -28,7 +28,7 @@ dotnet run --project src/TurboOcr.Mcp -c Release
 
 ## Struktur project
 
-- `src/TurboOcr.Core/` — class library tanpa dependensi UI: `Domain/`, `Application/` (termasuk `OcrJobService`, `ProviderCredentialResolver`, `CostEstimator`), `Infrastructure/` (SaladCloud, RunPod, HTTP client OCR, Docker Hub, settings storage, `JobLock`).
+- `src/TurboOcr.Core/` — class library tanpa dependensi UI: `Domain/`, `Application/` (termasuk `OcrJobService`, `ProviderCredentialResolver`, `CostEstimator`), `Infrastructure/` (SaladCloud, RunPod, GPUtw, HTTP client OCR, Docker Hub, settings storage, `JobLock`).
 - `src/TurboOcr.Desktop/` — aplikasi Avalonia (ViewModels, Views, port khusus UI seperti `IFolderPicker`, `IFolderOpener`, `IConfirmDialog`, implementasi `ShellFolderOpener`).
 - `src/TurboOcr.Mcp/` — MCP server lokal (stdio) yang hanya mereferensikan `TurboOcr.Core` (tools: `scan_input`, `list_providers_gpus`, `estimate_cost`, `start_ocr`, `get_job_status`, `cancel_job`, `get_job_summary`, `list_results`, `read_result`).
 - `tests/TurboOcr.Core.Tests/`, `tests/TurboOcr.Desktop.Tests/`, `tests/TurboOcr.Mcp.Tests/`.
@@ -40,7 +40,7 @@ dotnet run --project src/TurboOcr.Mcp -c Release
 - `Application/Ports/` mendefinisikan `ICloudProvider`, `ITurboOcrClient`, `ISettingsStore`, `IImageTagService`; port khusus UI tetap di Desktop.
 - `Infrastructure/` berisi adapter provider dan layanan platform.
 - `ViewModels/` + `Views/` adalah MVVM Avalonia; logika jaringan/filesystem tidak ditaruh di code-behind.
-- **Auto-stop wajib dan seragam:** setiap provider harus menghapus resource langsung (SaladCloud container group / RunPod pod) lewat `TerminateWorkspaceAsync`; `OcrJobService` memanggilnya di blok `finally` (termasuk error/cancel/timeout) dengan retry 3×. Jangan membuat auto-stop opsional atau mengganti delete dengan stop.
+- **Auto-stop wajib dan seragam:** setiap provider harus menghapus resource langsung (SaladCloud container group / RunPod pod / GPUtw instance) lewat `TerminateWorkspaceAsync`; `OcrJobService` memanggilnya di blok `finally` (termasuk error/cancel/timeout) dengan retry 3×. Jangan membuat auto-stop opsional atau mengganti delete dengan stop.
 - Jangan menambah input endpoint/URL manual; provider baru dibuat sebagai adapter `ICloudProvider` dengan kontrak siklus hidup yang sama.
 - JSON dan Markdown berasal langsung dari server TurboOCR; jangan mengonversi Markdown dari JSON.
 - MCP dan Desktop berbagi `turboocr.desktop.json` dan `JobLock`; hanya boleh ada satu job OCR aktif.
