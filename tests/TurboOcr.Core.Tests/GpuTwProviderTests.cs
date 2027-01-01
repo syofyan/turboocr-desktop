@@ -101,7 +101,9 @@ public class GpuTwProviderTests
                 ("sm120-pro6000", "RTX PRO 6000", "96 GB VRAM", "sm_120", 96, 2.52),
             },
             provider.ComputeOptions.Select(o => (o.Key, o.Title, o.Subtitle, o.FamilyKey, o.VramGb, o.PricePerHour)));
-        Assert.Equal("box-key", provider.BuildEnvironment("box-key")["TURBOOCR_API_KEY"]);
+        var env = provider.BuildEnvironment("box-key");
+        Assert.Equal("box-key", env["TURBOOCR_API_KEY"]);
+        Assert.Equal("5050", env["TURBOOCR_BACKEND_PORT"]);
         Assert.Empty(provider.BuildProxyHeaders(Cred()));
         Assert.Null(await provider.GetContainerStartedAtUtcAsync(Cred(), "inst-123"));
     }

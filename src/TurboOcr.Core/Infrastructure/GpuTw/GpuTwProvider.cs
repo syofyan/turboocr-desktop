@@ -296,6 +296,9 @@ public sealed class GpuTwProvider : ICloudProvider
     public Dictionary<string, string> BuildEnvironment(string boxApiKey) => new()
     {
         ["TURBOOCR_API_KEY"] = boxApiKey,
+        // GPUtw: pakai backend loopback 5050 (bukan 8080); nginx publik tetap 8090
+        // dan start-turboocr.sh merender upstream/probe mengikuti env ini.
+        ["TURBOOCR_BACKEND_PORT"] = "5050",
     };
 
     public Dictionary<string, string> BuildProxyHeaders(ProviderCredential credential) => new();
