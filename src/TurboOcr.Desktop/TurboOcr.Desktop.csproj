@@ -6,7 +6,7 @@
     <ImplicitUsings>enable</ImplicitUsings>
     <AssemblyName>TurboOcr.Desktop</AssemblyName>
     <RootNamespace>TurboOcr.Desktop</RootNamespace>
-    <Version>0.2.0</Version>
+    <Version>0.2.1</Version>
     <Product>TurboOCR Desktop</Product>
     <AssemblyTitle>TurboOCR Desktop</AssemblyTitle>
     <ApplicationIcon>Assets/app.ico</ApplicationIcon>
