@@ -337,7 +337,7 @@ public class MainViewModelTests : IDisposable
         var gputwOptions = new[]
         {
             new ComputeOption { Key = "sm89-4090", Title = "RTX 4090", Subtitle = "24 GB VRAM", VramGb = 24, PricePerHour = 0.70, FamilyKey = "sm_89", FamilyTitle = "Ada · sm_89", DefaultConcurrency = 12 },
-            new ComputeOption { Key = "sm120-5090", Title = "RTX 5090", Subtitle = "32 GB VRAM", VramGb = 32, PricePerHour = 0.94, FamilyKey = "sm_120", FamilyTitle = "Blackwell · sm_120", DefaultConcurrency = 12 },
+            new ComputeOption { Key = "sm120-5090", Title = "RTX 5090", Subtitle = "32 GB VRAM", VramGb = 32, PricePerHour = 0.875, FamilyKey = "sm_120", FamilyTitle = "Blackwell · sm_120", DefaultConcurrency = 12 },
             new ComputeOption { Key = "sm120-pro6000", Title = "RTX PRO 6000", Subtitle = "96 GB VRAM", VramGb = 96, PricePerHour = 2.52, FamilyKey = "sm_120", FamilyTitle = "Blackwell · sm_120", DefaultConcurrency = 12 },
         };
         var (vm, _, _, _, _, _, _) = CreateVm(gputwOptions: gputwOptions);
@@ -350,7 +350,7 @@ public class MainViewModelTests : IDisposable
             vm.ComputeOptions.Select(o => o.Key).ToArray());
         Assert.Contains("$0.70/jam", vm.StandarPresetSubtitle);
         Assert.Contains("RTX 4090", vm.StandarPresetSubtitle);
-        Assert.Contains("$0.94/jam", vm.CepatPresetSubtitle);
+        Assert.Contains("$0.88/jam", vm.CepatPresetSubtitle);
         Assert.Contains("RTX 5090", vm.CepatPresetSubtitle);
 
         vm.SelectStandarCommand.Execute(null);

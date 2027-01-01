@@ -398,7 +398,7 @@ public class OcrMcpServiceTests : IDisposable
         var options = new[]
         {
             new ComputeOption { Key = "sm89-4090", Title = "RTX 4090", Subtitle = "24 GB VRAM", VramGb = 24, PricePerHour = 0.70, FamilyKey = "sm_89", FamilyTitle = "Ada · sm_89", DefaultConcurrency = 12 },
-            new ComputeOption { Key = "sm120-5090", Title = "RTX 5090", Subtitle = "32 GB VRAM", VramGb = 32, PricePerHour = 0.94, FamilyKey = "sm_120", FamilyTitle = "Blackwell · sm_120", DefaultConcurrency = 12 },
+            new ComputeOption { Key = "sm120-5090", Title = "RTX 5090", Subtitle = "32 GB VRAM", VramGb = 32, PricePerHour = 0.875, FamilyKey = "sm_120", FamilyTitle = "Blackwell · sm_120", DefaultConcurrency = 12 },
             new ComputeOption { Key = "sm120-pro6000", Title = "RTX PRO 6000", Subtitle = "96 GB VRAM", VramGb = 96, PricePerHour = 2.52, FamilyKey = "sm_120", FamilyTitle = "Blackwell · sm_120", DefaultConcurrency = 12 },
         };
         var gputw = new FakeProvider("gputw", "GPUtw", true, options);
