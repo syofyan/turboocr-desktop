@@ -459,7 +459,7 @@ public class MainViewModelTests : IDisposable
     public async Task FormatRadioProperties_AreMutuallyExclusive()
     {
         var (vm, _, _, _, _, _, _) = CreateVm();
-        Assert.True(vm.IsFormatBoth);
+        Assert.True(vm.IsFormatMarkdown);
 
         vm.IsFormatJson = true;
         Assert.Equal(OutputFormat.Json, vm.SelectedFormat);

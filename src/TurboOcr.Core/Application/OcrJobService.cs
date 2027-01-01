@@ -15,7 +15,7 @@ public sealed class OcrJobRequest
     public string InputDirectory { get; init; } = "";
     public string OutputDirectory { get; init; } = "";
     public bool IncludeSubfolders { get; init; }
-    public OutputFormat Format { get; init; } = OutputFormat.Both;
+    public OutputFormat Format { get; init; } = OutputFormat.Markdown;
     public int Dpi { get; init; } = 120;
     public int Concurrency { get; init; } = 12;
     public TimeSpan ReadyTimeout { get; init; } = TimeSpan.FromMinutes(20);

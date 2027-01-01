@@ -22,7 +22,7 @@ Build siap pakai untuk macOS, Windows, dan Linux tersedia di halaman [Releases](
 
 - **Menu sederhana:** Provider GPU dan Proses OCR. Tag image aktif ditampilkan di kartu status pada sidebar.
 - **Input:** folder atau drag & drop, opsional termasuk subfolder. Mendukung PDF, PNG, JPG/JPEG, WEBP, BMP, dan TIF/TIFF. Maksimal 50 MB per file.
-- **Output:** JSON, Markdown, atau keduanya. Hasil disimpan di subfolder `json/` dan/atau `markdown/`; struktur subfolder input dipertahankan.
+- **Output:** JSON, Markdown, atau keduanya (default **Markdown**). Hasil disimpan di subfolder `json/` dan/atau `markdown/`; struktur subfolder input dipertahankan.
 - **Provider:** SaladCloud dan RunPod dengan API key sendiri. Tersedia tombol Tes Koneksi.
 - **GPU:** preset Standar/Cepat mengikuti provider. Harga dan stok live diperbarui otomatis saat aplikasi mulai, saat mengganti provider, dan lewat tombol Perbarui Harga dan Stok. Jika GPU terpilih stoknya habis, aplikasi otomatis memilih GPU lain yang tersedia.
 - **Image Docker:** tag terbaru dipilih otomatis dari Docker Hub (semver `vX.Y.Z`, maksimal 3 tag terbaru). Fallback internal: `v1.0.5`.

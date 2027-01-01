@@ -280,6 +280,27 @@ public class OcrMcpServiceTests : IDisposable
     }
 
     [Fact]
+    public async Task StartOcr_NoFormat_DefaultsToMarkdownOnly()
+    {
+        AddFile("a.pdf", "%PDF-1.4\n<< /Type /Page >>\n");
+        var (service, _, _, _) = CreateService();
+        var start = Parse(await service.StartOcrAsync(new StartOcrArgs
+        {
+            InputDirectory = _input,
+            Confirm = true,
+        }));
+        var jobId = start.GetProperty("job_id").GetString()!;
+        var status = await WaitForTerminalAsync(service, jobId);
+        Assert.Equal("succeeded", status.GetProperty("status").GetString());
+        var results = Parse(await service.ListResultsAsync(jobId));
+        var file = results.GetProperty("files")[0];
+        Assert.Equal("", file.GetProperty("json_output").GetString());
+        Assert.Equal("markdown/a.md", file.GetProperty("markdown_output").GetString());
+        Assert.True(File.Exists(Path.Combine(_input, "ocr-output", "markdown", "a.md")));
+        Assert.False(Directory.Exists(Path.Combine(_input, "ocr-output", "json")));
+    }
+
+    [Fact]
     public async Task StartOcr_WhenJobActive_SecondStartIsBusy_AndCancelCleansUp()
     {
         AddFile("a.pdf", "%PDF-1.4\n<< /Type /Page >>\n");

@@ -33,7 +33,7 @@ public class DomainTests
         Assert.Equal("v1.0.5", s.ImageTag);
         Assert.Equal(120, s.Dpi);
         Assert.Equal(12, s.Concurrency);
-        Assert.Equal("both", s.OutputFormat);
+        Assert.Equal("markdown", s.OutputFormat);
         Assert.False(s.IncludeSubfolders);
         Assert.Equal("default", s.SaladProject);
         Assert.Equal("medium", s.SaladPriority);
@@ -43,17 +43,17 @@ public class DomainTests
     [InlineData("json", OutputFormat.Json)]
     [InlineData("markdown", OutputFormat.Markdown)]
     [InlineData("BOTH", OutputFormat.Both)]
-    [InlineData("unknown", OutputFormat.Both)]
-    [InlineData(null, OutputFormat.Both)]
-    public void OutputFormats_Parse_FallsBackToBoth(string? raw, OutputFormat expected)
+    [InlineData("unknown", OutputFormat.Markdown)]
+    [InlineData(null, OutputFormat.Markdown)]
+    public void OutputFormats_Parse_FallsBackToMarkdown(string? raw, OutputFormat expected)
     {
         Assert.Equal(expected, OutputFormats.Parse(raw));
     }
 
     [Fact]
-    public void AppSettings_DefaultOutputFormat_ParsesToBoth()
+    public void AppSettings_DefaultOutputFormat_ParsesToMarkdown()
     {
-        Assert.Equal(OutputFormat.Both, OutputFormats.Parse(new AppSettings().OutputFormat));
+        Assert.Equal(OutputFormat.Markdown, OutputFormats.Parse(new AppSettings().OutputFormat));
     }
 
     [Theory]

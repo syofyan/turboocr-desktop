@@ -14,7 +14,8 @@ public static class OutputFormats
         {
             "json" => OutputFormat.Json,
             "markdown" => OutputFormat.Markdown,
-            _ => OutputFormat.Both,
+            "both" => OutputFormat.Both,
+            _ => OutputFormat.Markdown,
         };
 
     public static string ToSetting(OutputFormat format) => format switch

@@ -8,6 +8,7 @@
 - Referensi: `TurboOcr.Core` saja (tanpa dependensi Avalonia/UI).
 - Transport: **stdio** — stdout khusus protokol MCP, seluruh log ke stderr.
 - Kredensial: membaca `turboocr.desktop.json` yang sama dengan Desktop app, atau override lewat environment variable.
+- **Default format:** `markdown` jika parameter `format` tidak diisi (`json`/`both` dapat dipilih eksplisit).
 - **Default GPU:** jika parameter `gpu` tidak diisi, MCP memakai preset **Standar** sesuai provider: SaladCloud `sm120-5080` (RTX 5080, priority medium) atau RunPod `sm120-pro4000` (RTX PRO 4000 Blackwell). Sebutkan `gpu` untuk memilih GPU tertentu/preset Cepat (`sm120-5090` atau `sm120-pro4500`); priority SaladCloud untuk GPU eksplisit mengikuti settings (`saladPriority`).
 - Satu job aktif pada satu waktu; lock file yang sama dipakai Desktop dan MCP.
 - Box GPU tetap dihapus otomatis di blok `finally` (sukses, gagal, cancel, timeout).

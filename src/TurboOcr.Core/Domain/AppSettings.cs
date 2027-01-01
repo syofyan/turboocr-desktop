@@ -20,7 +20,7 @@ public sealed class AppSettings
     public string OutputDirectory { get; set; } = "";
     public bool IncludeSubfolders { get; set; }
     /// <summary>"json" | "markdown" | "both".</summary>
-    public string OutputFormat { get; set; } = "both";
+    public string OutputFormat { get; set; } = "markdown";
     public int Dpi { get; set; } = 120;
     public int Concurrency { get; set; } = 12;
 }
