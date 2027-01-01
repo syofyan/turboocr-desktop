@@ -11,7 +11,7 @@ public sealed class AppSettings
     public string SaladOrganization { get; set; } = "";
     public string SaladProject { get; set; } = "default";
     public string SaladCountryCodes { get; set; } = CountryCodeList.Default;
-    public string SaladPriority { get; set; } = "high";
+    public string SaladPriority { get; set; } = "medium";
 
     public string ImageTag { get; set; } = ImageCatalog.FallbackTag;
     public string ComputeOptionKey { get; set; } = "sm120-5090";

@@ -69,6 +69,11 @@ public class OcrMcpServiceTests : IDisposable
         {
             new ComputeOption
             {
+                Key = "sm120-5080", Title = "RTX 5080", Subtitle = "16 GB VRAM", VramGb = 16,
+                PricePerHour = 0.21, FamilyKey = "sm_120", FamilyTitle = "Blackwell", DefaultConcurrency = 12,
+            },
+            new ComputeOption
+            {
                 Key = "sm120-5090", Title = "RTX 5090", Subtitle = "32 GB VRAM", VramGb = 32,
                 PricePerHour = 0.37, FamilyKey = "sm_120", FamilyTitle = "Blackwell", DefaultConcurrency = 12,
             },
@@ -77,17 +82,26 @@ public class OcrMcpServiceTests : IDisposable
         public List<string> Terminated { get; } = new();
         public bool GpuAvailable { get; set; } = true;
         public double LivePrice { get; set; } = 0.37;
+        public ProviderCredential? LastCredential { get; private set; }
 
         public Task ValidateCredentialsAsync(ProviderCredential credential, CancellationToken ct = default) => Task.CompletedTask;
-        public Task<IReadOnlyList<ComputePriceQuote>> GetLivePricingAsync(ProviderCredential credential, CancellationToken ct = default) =>
-            Task.FromResult<IReadOnlyList<ComputePriceQuote>>(new[]
+        public Task<IReadOnlyList<ComputePriceQuote>> GetLivePricingAsync(ProviderCredential credential, CancellationToken ct = default)
+        {
+            LastCredential = credential;
+            return Task.FromResult<IReadOnlyList<ComputePriceQuote>>(new[]
             {
+                new ComputePriceQuote
+                {
+                    ComputeOptionKey = "sm120-5080", PricePerHour = 0.21,
+                    Availability = GpuAvailable ? "HIGH" : "NONE", Available = GpuAvailable,
+                },
                 new ComputePriceQuote
                 {
                     ComputeOptionKey = "sm120-5090", PricePerHour = LivePrice,
                     Availability = GpuAvailable ? "HIGH" : "NONE", Available = GpuAvailable,
                 },
             });
+        }
         public Task<CloudWorkspace> CreateWorkspaceAsync(ProviderCredential credential, WorkspaceSpec spec, CancellationToken ct = default)
         {
             Specs.Add(spec);
@@ -243,8 +257,10 @@ public class OcrMcpServiceTests : IDisposable
         Assert.Equal(1, summary.GetProperty("succeeded_files").GetInt32());
         Assert.Equal(0, summary.GetProperty("failed_files").GetInt32());
         Assert.Equal(1, summary.GetProperty("total_pages").GetInt32());
+        Assert.Equal("sm120-5080", provider.Specs[0].ComputeOptionKey);
         Assert.Equal("v1.0.6", Path.GetFileName(provider.Specs[0].Image).Split(':').Last());
-        Assert.Equal("4", provider.Specs[0].Environment["PIPELINE_POOL_SIZE"]);
+        Assert.Equal("2", provider.Specs[0].Environment["PIPELINE_POOL_SIZE"]);
+        Assert.Equal("medium", provider.LastCredential?.Priority);
         Assert.True(summary.GetProperty("estimated_cost_usd").GetDouble() > 0);
 
         var results = Parse(await service.ListResultsAsync(jobId));
@@ -299,15 +315,47 @@ public class OcrMcpServiceTests : IDisposable
     }
 
     [Fact]
+    public async Task EstimateCost_NoGpu_UsesStandarPresetAndMediumPriority()
+    {
+        AddFile("a.pdf", "%PDF-1.4\n<< /Type /Page >>\n");
+        var (service, provider, _, store) = CreateService();
+        store.Settings.SaladPriority = "batch";
+
+        var result = Parse(await service.EstimateCostAsync(_input, "salad", null, "json", false));
+
+        Assert.Equal("sm120-5080", result.GetProperty("gpu_key").GetString());
+        Assert.Equal(0.21, result.GetProperty("price_per_hour_usd").GetDouble(), 3);
+        Assert.Equal("medium", provider.LastCredential?.Priority);
+    }
+
+    [Fact]
+    public async Task EstimateCost_ExplicitGpu_UsesSettingsPriority()
+    {
+        AddFile("a.pdf", "%PDF-1.4\n<< /Type /Page >>\n");
+        var (service, provider, _, store) = CreateService();
+        store.Settings.SaladPriority = "batch";
+
+        var result = Parse(await service.EstimateCostAsync(_input, "salad", "sm120-5090", "json", false));
+
+        Assert.Equal("sm120-5090", result.GetProperty("gpu_key").GetString());
+        Assert.Equal("batch", provider.LastCredential?.Priority);
+    }
+
+    [Fact]
     public async Task ListProvidersGpus_DoesNotLeakCredentials_AndShowsLivePrice()
     {
         var (service, _, _, _) = CreateService();
         var result = Parse(await service.ListProvidersGpusAsync());
         var json = McpJson.Serialize(result);
         Assert.DoesNotContain("salad-secret-key-1234567890", json);
-        var gpu = result.GetProperty("providers")[0].GetProperty("gpus")[0];
+        var providerNode = result.GetProperty("providers")[0];
+        Assert.Equal("sm120-5080", providerNode.GetProperty("default_gpu_key").GetString());
+        Assert.Equal("sm120-5080", providerNode.GetProperty("presets").GetProperty("standar").GetString());
+        Assert.Equal("sm120-5090", providerNode.GetProperty("presets").GetProperty("cepat").GetString());
+        var gpu = providerNode.GetProperty("gpus").EnumerateArray().Single(g => g.GetProperty("key").GetString() == "sm120-5090");
         Assert.Equal("live", gpu.GetProperty("price_source").GetString());
         Assert.Equal(0.37, gpu.GetProperty("price_per_hour_usd").GetDouble(), 3);
+        Assert.Equal("cepat", gpu.GetProperty("preset").GetString());
         Assert.Equal("v1.0.6", result.GetProperty("latest_image_tag").GetString());
     }
 

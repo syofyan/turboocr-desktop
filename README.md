@@ -37,7 +37,7 @@ Build siap pakai untuk macOS, Windows, dan Linux tersedia di halaman [Releases](
 
 | Provider | Standar | Cepat |
 |---|---|---|
-| SaladCloud | RTX 4090 | RTX 5090 |
+| SaladCloud | RTX 5080 (priority medium) | RTX 5090 (priority medium) |
 | RunPod | RTX PRO 4000 Blackwell | RTX PRO 4500 Blackwell |
 
 Pilihan GPU lain juga tersedia di halaman Provider GPU, dikelompokkan berdasarkan arsitektur `sm_120` dan `sm_89`.
@@ -63,7 +63,7 @@ Aplikasi memakai pola *bring your own key*. Anda membayar langsung ke provider; 
 
 1. Masuk ke [SaladCloud Portal](https://portal.salad.com) dan buat API key.
 2. Isi **API Key**, **Organisasi**, dan **Proyek** (default `default`).
-3. Opsi tambahan: country codes dan priority (default `high`).
+3. Opsi tambahan: country codes dan priority (default `medium`).
 4. Referensi: <https://docs.salad.com>.
 
 Billing SaladCloud mulai saat container masuk state Starting/Running. Waktu unduh image dan provisioning sebelum container berjalan tidak dihitung.
