@@ -41,7 +41,7 @@ public sealed class GpuTwProvider : ICloudProvider
         {
             Key = "sm120-5090", Title = "RTX 5090", Subtitle = "32 GB VRAM",
             FamilyKey = "sm_120", FamilyTitle = FamilyBlackwell,
-            VramGb = 32, PricePerHour = 0.94, DefaultConcurrency = 12,
+            VramGb = 32, PricePerHour = 0.875, DefaultConcurrency = 12,
         },
         new ComputeOption
         {

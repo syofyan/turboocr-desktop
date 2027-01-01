@@ -761,11 +761,13 @@ public sealed partial class MainViewModel : ObservableObject
 
         IsTestingConnection = true;
         ConnectionTestMessage = $"Menguji koneksi {provider.DisplayName}…";
+        var connectionOk = false;
         try
         {
             await provider.ValidateCredentialsAsync(credential).ConfigureAwait(true);
             ConnectionTestMessage = $"Koneksi ke {provider.DisplayName} berhasil. Kredensial valid.";
             HasConnectionTestSuccess = true;
+            connectionOk = true;
         }
         catch (Exception ex)
         {
@@ -776,6 +778,10 @@ public sealed partial class MainViewModel : ObservableObject
         {
             IsTestingConnection = false;
         }
+
+        // Setelah kredensial valid, langsung ambil harga/stok live supaya
+        // daftar GPU tidak tertahan di harga estimasi statis.
+        if (connectionOk) RefreshPricingIfCredentialsAvailable();
     }
 
     partial void OnIsRefreshingTagsChanged(bool value) => RefreshTagsCommand.NotifyCanExecuteChanged();

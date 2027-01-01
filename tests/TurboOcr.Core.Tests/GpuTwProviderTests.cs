@@ -97,7 +97,7 @@ public class GpuTwProviderTests
             new[]
             {
                 ("sm89-4090", "RTX 4090", "24 GB VRAM", "sm_89", 24, 0.70),
-                ("sm120-5090", "RTX 5090", "32 GB VRAM", "sm_120", 32, 0.94),
+                ("sm120-5090", "RTX 5090", "32 GB VRAM", "sm_120", 32, 0.875),
                 ("sm120-pro6000", "RTX PRO 6000", "96 GB VRAM", "sm_120", 96, 2.52),
             },
             provider.ComputeOptions.Select(o => (o.Key, o.Title, o.Subtitle, o.FamilyKey, o.VramGb, o.PricePerHour)));
