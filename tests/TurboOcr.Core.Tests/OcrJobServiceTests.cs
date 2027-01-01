@@ -49,13 +49,17 @@ public class OcrJobServiceTests : IDisposable
         Progress = progress,
     };
 
-    OcrJobRequest BaseRequest(ICloudProvider provider, OutputFormat format = OutputFormat.Json, int concurrency = 2, IProgress<JobProgress>? progress = null, bool includeSubfolders = false, Action<string>? onWorkspaceAllocated = null, Action? onWorkspaceReleased = null)
+    OcrJobRequest BaseRequest(ICloudProvider provider, OutputFormat format = OutputFormat.Json, int concurrency = 2, IProgress<JobProgress>? progress = null, bool includeSubfolders = false, Action<string>? onWorkspaceAllocated = null, Action? onWorkspaceReleased = null, int? maxStartupAttempts = null, TimeSpan? startupRetryDelay = null, TimeSpan? startupInstanceGrace = null, TimeSpan? startupInstanceCheckInterval = null)
     {
         var r = Request(provider, format, concurrency, progress);
         return new OcrJobRequest
         {
             OnWorkspaceAllocated = onWorkspaceAllocated,
             OnWorkspaceReleased = onWorkspaceReleased,
+            MaxStartupAttempts = maxStartupAttempts ?? 3,
+            StartupRetryDelay = startupRetryDelay ?? TimeSpan.FromSeconds(2),
+            StartupInstanceGrace = startupInstanceGrace ?? TimeSpan.FromSeconds(15),
+            StartupInstanceCheckInterval = startupInstanceCheckInterval ?? TimeSpan.FromSeconds(4),
             Provider = r.Provider,
             Credential = r.Credential,
             ComputeOption = r.ComputeOption,
@@ -106,7 +110,7 @@ public class OcrJobServiceTests : IDisposable
             if (CreateException != null) throw CreateException;
             return Task.FromResult(CreateResult ?? new CloudWorkspace
             {
-                Id = "box-1",
+                Id = $"box-{CreateCalls}",
                 Name = spec.Name,
                 ProviderKey = "fake",
                 Status = WorkspaceStatus.Running,
@@ -150,6 +154,14 @@ public class OcrJobServiceTests : IDisposable
         {
             ContainerStartCalls++;
             return Task.FromResult(ContainerStartedAtUtc);
+        }
+        public Func<int, bool?>? ActiveInstanceHandler { get; set; }
+        public bool? ActiveInstanceResult { get; set; } = true;
+        public int ActiveInstanceCalls { get; private set; }
+        public Task<bool?> HasActiveInstanceAsync(ProviderCredential credential, string workspaceId, CancellationToken ct = default)
+        {
+            ActiveInstanceCalls++;
+            return Task.FromResult(ActiveInstanceHandler?.Invoke(CreateCalls) ?? ActiveInstanceResult);
         }
 
         public Dictionary<string, string> BuildEnvironment(string boxApiKey) => new() { ["TURBOOCR_API_KEY"] = boxApiKey };
@@ -536,6 +548,105 @@ public class OcrJobServiceTests : IDisposable
         Assert.True(provider.ContainerStartCalls >= 1);
         Assert.True(summary.BillingDuration >= TimeSpan.Zero);
         Assert.True(summary.BillingDuration <= summary.Duration);
+    }
+
+    [Fact]
+    public async Task Run_StartupBoxDiesBeforeReady_RetriesNewBoxAndSucceeds()
+    {
+        AddPdf("a.pdf");
+        var provider = new FakeProvider();
+        provider.ActiveInstanceHandler = createCalls => createCalls == 1 ? false : true;
+        var factory = new FakeFactory();
+        factory.Client.ReadyHandler = _ => Task.FromResult(provider.CreateCalls >= 2);
+        var service = new OcrJobService(factory, (_, _) => Task.CompletedTask);
+
+        var summary = await service.RunAsync(BaseRequest(provider,
+            maxStartupAttempts: 3,
+            startupRetryDelay: TimeSpan.Zero,
+            startupInstanceGrace: TimeSpan.Zero,
+            startupInstanceCheckInterval: TimeSpan.FromMilliseconds(1)));
+
+        Assert.Null(summary.FatalError);
+        Assert.Null(summary.CleanupWarning);
+        Assert.Equal(1, summary.SucceededFiles);
+        Assert.Equal(2, summary.StartupAttempts);
+        Assert.Equal(2, provider.CreateCalls);
+        Assert.Equal(new[] { "box-1", "box-2" }, provider.Terminated);
+    }
+
+    [Fact]
+    public async Task Run_StartupBoxDies_ExhaustsAttemptsAndTerminatesAllBoxes()
+    {
+        AddPdf("a.pdf");
+        var provider = new FakeProvider { ActiveInstanceResult = false };
+        var factory = new FakeFactory { Client = { ReadyResult = false } };
+        var service = new OcrJobService(factory, (_, _) => Task.CompletedTask);
+
+        var summary = await service.RunAsync(BaseRequest(provider,
+            maxStartupAttempts: 2,
+            startupRetryDelay: TimeSpan.Zero,
+            startupInstanceGrace: TimeSpan.Zero,
+            startupInstanceCheckInterval: TimeSpan.FromMilliseconds(1)));
+
+        Assert.NotNull(summary.FatalError);
+        Assert.Contains("2 percobaan", summary.FatalError);
+        Assert.Equal(2, summary.StartupAttempts);
+        Assert.Equal(2, provider.CreateCalls);
+        Assert.Equal(new[] { "box-1", "box-2" }, provider.Terminated);
+    }
+
+    [Fact]
+    public async Task Run_ReadyTimeoutWithActiveInstance_DoesNotRetry()
+    {
+        AddPdf("a.pdf");
+        var provider = new FakeProvider { ActiveInstanceResult = true };
+        var factory = new FakeFactory { Client = { ReadyResult = false } };
+        var service = new OcrJobService(factory, (_, _) => Task.CompletedTask);
+        var request = BaseRequest(provider,
+            maxStartupAttempts: 3,
+            startupRetryDelay: TimeSpan.Zero,
+            startupInstanceGrace: TimeSpan.Zero,
+            startupInstanceCheckInterval: TimeSpan.FromMilliseconds(1));
+        var fast = new OcrJobRequest
+        {
+            Provider = request.Provider, Credential = request.Credential, ComputeOption = request.ComputeOption,
+            ImageRef = request.ImageRef, InputDirectory = request.InputDirectory, OutputDirectory = request.OutputDirectory,
+            Format = request.Format, Dpi = request.Dpi, Concurrency = request.Concurrency,
+            ReadyTimeout = TimeSpan.FromMilliseconds(30), PollInterval = TimeSpan.FromMilliseconds(5),
+            MaxStartupAttempts = request.MaxStartupAttempts,
+            StartupRetryDelay = request.StartupRetryDelay,
+            StartupInstanceGrace = request.StartupInstanceGrace,
+            StartupInstanceCheckInterval = request.StartupInstanceCheckInterval,
+        };
+
+        var summary = await service.RunAsync(fast);
+
+        Assert.NotNull(summary.FatalError);
+        Assert.Contains("siap", summary.FatalError);
+        Assert.Equal(1, summary.StartupAttempts);
+        Assert.Equal(1, provider.CreateCalls);
+        Assert.Equal(new[] { "box-1" }, provider.Terminated);
+    }
+
+    [Fact]
+    public async Task Run_StartupDeadAndCleanupFails_StopsWithoutCreatingAnotherBox()
+    {
+        AddPdf("a.pdf");
+        var provider = new FakeProvider { ActiveInstanceResult = false, TerminateFailuresRemaining = 3 };
+        var factory = new FakeFactory { Client = { ReadyResult = false } };
+        var service = new OcrJobService(factory, (_, _) => Task.CompletedTask);
+
+        var summary = await service.RunAsync(BaseRequest(provider,
+            maxStartupAttempts: 3,
+            startupRetryDelay: TimeSpan.Zero,
+            startupInstanceGrace: TimeSpan.Zero,
+            startupInstanceCheckInterval: TimeSpan.FromMilliseconds(1)));
+
+        Assert.NotNull(summary.FatalError);
+        Assert.Contains("Penghapusan box gagal", summary.FatalError);
+        Assert.NotNull(summary.CleanupWarning);
+        Assert.Equal(1, summary.StartupAttempts);
+        Assert.Equal(1, provider.CreateCalls);
     }
 
     [Fact]

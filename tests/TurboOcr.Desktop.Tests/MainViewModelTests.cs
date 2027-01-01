@@ -52,6 +52,8 @@ public class MainViewModelTests : IDisposable
         public bool BillsFromRequestStart => true;
         public Task<DateTimeOffset?> GetContainerStartedAtUtcAsync(ProviderCredential credential, string workspaceId, CancellationToken ct = default) =>
             Task.FromResult<DateTimeOffset?>(null);
+        public Task<bool?> HasActiveInstanceAsync(ProviderCredential credential, string workspaceId, CancellationToken ct = default) =>
+            Task.FromResult<bool?>(true);
         public IReadOnlyList<ComputeOption> ComputeOptions { get; }
         public int CreateCalls { get; private set; }
         public int ValidateCalls { get; private set; }

@@ -269,6 +269,13 @@ public sealed class RunPodProvider : ICloudProvider
     public Task<DateTimeOffset?> GetContainerStartedAtUtcAsync(ProviderCredential credential, string workspaceId, CancellationToken ct = default) =>
         Task.FromResult<DateTimeOffset?>(null);
 
+    public async Task<bool?> HasActiveInstanceAsync(ProviderCredential credential, string workspaceId, CancellationToken ct = default)
+    {
+        var ws = await GetWorkspaceAsync(credential, workspaceId, ct).ConfigureAwait(false);
+        if (ws is null) return false;
+        return ws.Status is not (WorkspaceStatus.Stopped or WorkspaceStatus.Error or WorkspaceStatus.Terminated);
+    }
+
     public Dictionary<string, string> BuildEnvironment(string boxApiKey) => new()
     {
         ["TURBOOCR_API_KEY"] = boxApiKey,

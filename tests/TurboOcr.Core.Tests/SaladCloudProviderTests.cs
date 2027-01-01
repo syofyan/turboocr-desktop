@@ -446,6 +446,33 @@ public class SaladCloudProviderTests
     }
 
     [Fact]
+    public async Task HasActiveInstanceAsync_DetectsActiveStatesAndStoppedOrMissing()
+    {
+        foreach (var state in new[] { "allocating", "downloading", "creating", "running", "starting" })
+        {
+            var http = new FakeHttp((_, _) => FakeHttp.Json($$"""{"instances":[{"id":"i1","state":"{{state}}"}]}"""));
+            var provider = new SaladCloudProvider(new HttpClient(http), Base, (_, _) => Task.CompletedTask);
+            Assert.True(await provider.HasActiveInstanceAsync(Cred(), "g1"), $"state {state} harus aktif");
+        }
+
+        foreach (var body in new[]
+        {
+            """{"instances":[{"id":"i1","state":"stopping"}]}""",
+            """{"instances":[]}""",
+            """{"instances":[{"id":"i1","state":"stopped"}]}""",
+        })
+        {
+            var http = new FakeHttp((_, _) => FakeHttp.Json(body));
+            var provider = new SaladCloudProvider(new HttpClient(http), Base, (_, _) => Task.CompletedTask);
+            Assert.False(await provider.HasActiveInstanceAsync(Cred(), "g1"));
+        }
+
+        var missing = new FakeHttp((_, _) => FakeHttp.Text("{}", HttpStatusCode.NotFound));
+        Assert.False(await new SaladCloudProvider(new HttpClient(missing), Base, (_, _) => Task.CompletedTask)
+            .HasActiveInstanceAsync(Cred(), "g1"));
+    }
+
+    [Fact]
     public async Task CreateWorkspace_UnknownGpuClass_Throws()
     {
         var http = new FakeHttp((_, _) => FakeHttp.Json(CatalogJson));

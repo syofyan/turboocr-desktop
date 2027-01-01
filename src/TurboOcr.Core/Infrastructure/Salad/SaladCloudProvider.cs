@@ -339,6 +339,30 @@ public sealed class SaladCloudProvider : ICloudProvider
         return null;
     }
 
+    public async Task<bool?> HasActiveInstanceAsync(ProviderCredential credential, string workspaceId, CancellationToken ct = default)
+    {
+        EnsureCredential(credential);
+        using var req = NewRequest(HttpMethod.Get,
+            ProjectPath(credential, $"/containers/{Uri.EscapeDataString(workspaceId)}/instances"), credential);
+        using var resp = await _http.SendAsync(req, ct).ConfigureAwait(false);
+        if (resp.StatusCode == HttpStatusCode.NotFound)
+            return false;
+        if (!resp.IsSuccessStatusCode)
+            throw await ErrorAsync(resp, ct).ConfigureAwait(false);
+        var text = await resp.Content.ReadAsStringAsync(ct).ConfigureAwait(false);
+        using var doc = JsonDocument.Parse(text);
+        if (!doc.RootElement.TryGetProperty("instances", out var instances) || instances.ValueKind != JsonValueKind.Array)
+            return null;
+        foreach (var inst in instances.EnumerateArray())
+        {
+            if (inst.ValueKind != JsonValueKind.Object) continue;
+            var state = Str(inst, "state").Trim().ToLowerInvariant();
+            if (state is "allocating" or "downloading" or "creating" or "running" or "starting")
+                return true;
+        }
+        return false;
+    }
+
     public async Task StartWorkspaceAsync(ProviderCredential credential, string workspaceId, CancellationToken ct = default)
     {
         EnsureCredential(credential);

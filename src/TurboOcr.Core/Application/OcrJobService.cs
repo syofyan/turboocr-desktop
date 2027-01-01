@@ -21,6 +21,14 @@ public sealed class OcrJobRequest
     public TimeSpan ReadyTimeout { get; init; } = TimeSpan.FromMinutes(20);
     public TimeSpan PollInterval { get; init; } = TimeSpan.FromSeconds(2);
     public IProgress<JobProgress>? Progress { get; init; }
+    /// <summary>Batas percobaan pembuatan box saat box mati sebelum siap (default 3 = 1 awal + 2 retry).</summary>
+    public int MaxStartupAttempts { get; init; } = 3;
+    /// <summary>Jeda sebelum membuat box baru setelah box gagal saat startup.</summary>
+    public TimeSpan StartupRetryDelay { get; init; } = TimeSpan.FromSeconds(2);
+    /// <summary>Jeda awal sebelum memeriksa status instance (memberi waktu penjadwalan box).</summary>
+    public TimeSpan StartupInstanceGrace { get; init; } = TimeSpan.FromSeconds(15);
+    /// <summary>Interval pemeriksaan status instance saat menunggu box siap.</summary>
+    public TimeSpan StartupInstanceCheckInterval { get; init; } = TimeSpan.FromSeconds(4);
     /// <summary>Dipanggil setelah workspace/box berhasil dibuat (untuk mencatat state job/orphan cleanup).</summary>
     public Action<string>? OnWorkspaceAllocated { get; init; }
     /// <summary>Dipanggil setelah box berhasil dihapus (cleanup sukses).</summary>
@@ -79,6 +87,11 @@ public sealed class OcrJobService
             throw new ArgumentOutOfRangeException(nameof(request), "DPI harus di antara 50 dan 300.");
         if (request.Concurrency < 1 || request.Concurrency > 16)
             throw new ArgumentOutOfRangeException(nameof(request), "Concurrency harus di antara 1 dan 16.");
+    }
+
+    sealed class StartupBoxStoppedException : Exception
+    {
+        public StartupBoxStoppedException(string message) : base(message) { }
     }
 
     public async Task<OcrJobSummary> RunAsync(OcrJobRequest request, CancellationToken ct = default)
@@ -158,7 +171,10 @@ public sealed class OcrJobService
         string? workspaceId = null;
         var boxKey = "";
         DateTimeOffset? billingStart = null;
+        var billedBeforeCurrent = TimeSpan.Zero;
         var billingEnd = DateTimeOffset.UtcNow;
+        var startupAttempts = 0;
+        ITurboOcrClient? client = null;
 
         try
         {
@@ -168,33 +184,70 @@ public sealed class OcrJobService
             // Desktop yang menentukan ukuran pool pipeline berdasarkan VRAM GPU terpilih
             // (override eksplisit; entrypoint image memakai env ini bila ada).
             env["PIPELINE_POOL_SIZE"] = request.ComputeOption.PipelinePoolSize.ToString(CultureInfo.InvariantCulture);
-            var spec = new WorkspaceSpec
-            {
-                Name = GenerateWorkspaceName(),
-                Image = request.ImageRef,
-                ComputeOptionKey = request.ComputeOption.Key,
-                Environment = env,
-                DiskGb = 50,
-                ExposedPort = 8090,
-            };
-            var createRequestedAt = DateTimeOffset.UtcNow;
-            var workspace = await request.Provider.CreateWorkspaceAsync(request.Credential, spec, ct).ConfigureAwait(false);
-            // RunPod menagih sejak pod dibuat/di-request; SaladCloud baru menagih sejak
-            // container mulai (state Starting), yang diambil setelah box merespons.
-            billingStart = workspace.CreatedAtUtc ?? (request.Provider.BillsFromRequestStart ? createRequestedAt : null);
-            boxCreated = true;
-            workspaceId = workspace.Id;
-            if (string.IsNullOrWhiteSpace(workspaceId))
-                throw new OcrJobException("Provider tidak mengembalikan ID box.");
-            try { request.OnWorkspaceAllocated?.Invoke(workspaceId); } catch { /* callback state tidak boleh menggagalkan job */ }
+            var maxAttempts = Math.Max(1, request.MaxStartupAttempts);
 
-            var proxyUrl = await EnsureProxyUrlAsync(request, workspace, ct).ConfigureAwait(false);
-            Report("Menunggu box siap…");
-            var client = _clientFactory.Create(proxyUrl, boxKey, request.Provider.BuildProxyHeaders(request.Credential));
-            var waitTimeline = await WaitReadyAsync(client, request, workspaceId, ct).ConfigureAwait(false);
-            if (!billingStart.HasValue && !request.Provider.BillsFromRequestStart)
-                billingStart = waitTimeline.ContainerStartedAtUtc ?? waitTimeline.UrlReachableAtUtc;
-            ct.ThrowIfCancellationRequested();
+            while (client is null)
+            {
+                startupAttempts++;
+                ct.ThrowIfCancellationRequested();
+                if (startupAttempts > 1)
+                    Report($"Menyiapkan box baru (percobaan {startupAttempts}/{maxAttempts})…");
+
+                var spec = new WorkspaceSpec
+                {
+                    Name = GenerateWorkspaceName(),
+                    Image = request.ImageRef,
+                    ComputeOptionKey = request.ComputeOption.Key,
+                    Environment = env,
+                    DiskGb = 50,
+                    ExposedPort = 8090,
+                };
+                var createRequestedAt = DateTimeOffset.UtcNow;
+                var workspace = await request.Provider.CreateWorkspaceAsync(request.Credential, spec, ct).ConfigureAwait(false);
+                // RunPod menagih sejak pod dibuat/di-request; SaladCloud baru menagih sejak
+                // container mulai (state Starting), yang diambil setelah box merespons.
+                billingStart = workspace.CreatedAtUtc ?? (request.Provider.BillsFromRequestStart ? createRequestedAt : null);
+                boxCreated = true;
+                workspaceId = workspace.Id;
+                if (string.IsNullOrWhiteSpace(workspaceId))
+                    throw new OcrJobException("Provider tidak mengembalikan ID box.");
+                try { request.OnWorkspaceAllocated?.Invoke(workspaceId); } catch { /* callback state tidak boleh menggagalkan job */ }
+
+                try
+                {
+                    var proxyUrl = await EnsureProxyUrlAsync(request, workspace, ct).ConfigureAwait(false);
+                    Report("Menunggu box siap…");
+                    var attemptClient = _clientFactory.Create(proxyUrl, boxKey, request.Provider.BuildProxyHeaders(request.Credential));
+                    var waitTimeline = await WaitReadyAsync(attemptClient, request, workspaceId, ct).ConfigureAwait(false);
+                    if (!billingStart.HasValue && !request.Provider.BillsFromRequestStart)
+                        billingStart = waitTimeline.ContainerStartedAtUtc ?? waitTimeline.UrlReachableAtUtc;
+                    ct.ThrowIfCancellationRequested();
+                    client = attemptClient;
+                }
+                catch (StartupBoxStoppedException ex)
+                {
+                    if (billingStart.HasValue)
+                    {
+                        var failedAt = DateTimeOffset.UtcNow;
+                        if (failedAt > billingStart.Value) billedBeforeCurrent += failedAt - billingStart.Value;
+                        billingStart = null;
+                    }
+                    if (startupAttempts >= maxAttempts)
+                        throw new OcrJobException($"Box berhenti saat startup setelah {startupAttempts} percobaan: {ex.Message}");
+
+                    Report("Menghapus box gagal…");
+                    var failedCleanupWarning = await CleanupAsync(request.Provider, request.Credential, workspaceId).ConfigureAwait(false);
+                    workspaceId = null; // sudah dicoba dihapus; jangan dihapus dua kali di finally
+                    if (failedCleanupWarning != null)
+                    {
+                        cleanupWarning = failedCleanupWarning;
+                        throw new OcrJobException($"{ex.Message} Penghapusan box gagal: {failedCleanupWarning}");
+                    }
+                    try { request.OnWorkspaceReleased?.Invoke(); } catch { /* best-effort */ }
+                    Report($"Box gagal saat startup; mencoba box baru ({startupAttempts + 1}/{maxAttempts})…");
+                    await _delay(request.StartupRetryDelay, ct).ConfigureAwait(false);
+                }
+            }
 
             Report("Memproses OCR…");
             var semaphore = new SemaphoreSlim(Math.Clamp(request.Concurrency, 1, 16));
@@ -271,9 +324,10 @@ public sealed class OcrJobService
         }
 
         var finalFiles = results.Where(r => r != null).Select(r => r!).ToList();
-        var billingDuration = billingStart.HasValue && billingEnd > billingStart.Value
+        var currentBilling = billingStart.HasValue && billingEnd > billingStart.Value
             ? billingEnd - billingStart.Value
             : TimeSpan.Zero;
+        var billingDuration = billedBeforeCurrent + currentBilling;
 
         return new OcrJobSummary
         {
@@ -293,6 +347,7 @@ public sealed class OcrJobService
             PricePerHour = request.ComputeOption.PricePerHour,
             Cancelled = cancelled,
             BoxCreated = boxCreated,
+            StartupAttempts = startupAttempts,
             FatalError = fatalError,
             CleanupWarning = cleanupWarning,
         };
@@ -420,10 +475,13 @@ public sealed class OcrJobService
     async Task<(DateTimeOffset UrlReachableAtUtc, DateTimeOffset? ContainerStartedAtUtc)> WaitReadyAsync(
         ITurboOcrClient client, OcrJobRequest request, string workspaceId, CancellationToken ct)
     {
-        var deadline = DateTimeOffset.UtcNow + request.ReadyTimeout;
+        var startedWaitingAt = DateTimeOffset.UtcNow;
+        var deadline = startedWaitingAt + request.ReadyTimeout;
         var urlReachableAt = default(DateTimeOffset);
         DateTimeOffset? containerStartedAt = null;
         var containerStartChecked = false;
+        var lastInstanceCheckAt = DateTimeOffset.MinValue;
+        var inactiveChecks = 0;
 
         async Task<DateTimeOffset?> TryGetContainerStartedAsync()
         {
@@ -460,8 +518,38 @@ public sealed class OcrJobService
                     containerStartedAt = await TryGetContainerStartedAsync().ConfigureAwait(false);
                 return (urlReachableAt, containerStartedAt);
             }
-            if (DateTimeOffset.UtcNow >= deadline)
+            var now = DateTimeOffset.UtcNow;
+            if (now >= deadline)
                 throw new OcrJobException($"Box tidak siap (/health/ready) dalam {request.ReadyTimeout.TotalMinutes:0.#} menit.");
+            if (now - startedWaitingAt >= request.StartupInstanceGrace &&
+                (lastInstanceCheckAt == DateTimeOffset.MinValue || now - lastInstanceCheckAt >= request.StartupInstanceCheckInterval))
+            {
+                lastInstanceCheckAt = now;
+                bool? active = null;
+                try
+                {
+                    active = await request.Provider.HasActiveInstanceAsync(request.Credential, workspaceId, ct).ConfigureAwait(false);
+                }
+                catch (OperationCanceledException) when (ct.IsCancellationRequested)
+                {
+                    throw;
+                }
+                catch
+                {
+                    active = null; // error API sesaat: jangan putuskan box mati
+                }
+
+                if (active == false)
+                {
+                    inactiveChecks++;
+                    if (inactiveChecks >= 2)
+                        throw new StartupBoxStoppedException("Instance box tidak aktif saat menunggu siap.");
+                }
+                else if (active == true)
+                {
+                    inactiveChecks = 0;
+                }
+            }
             await _delay(request.PollInterval, ct).ConfigureAwait(false);
         }
     }

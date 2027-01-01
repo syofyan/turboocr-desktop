@@ -80,6 +80,7 @@ public sealed class OcrJobSummary
     public double PricePerHour { get; init; }
     public bool Cancelled { get; init; }
     public bool BoxCreated { get; init; }
+    public int StartupAttempts { get; init; } = 1;
     public string? FatalError { get; init; }
     public string? CleanupWarning { get; init; }
 }
