@@ -23,7 +23,7 @@ public sealed class StartOcrArgs
 {
     public string InputDirectory { get; init; } = "";
     public string? OutputDirectory { get; init; }
-    public string Format { get; init; } = "both";
+    public string Format { get; init; } = "markdown";
     public int Dpi { get; init; } = 120;
     public int Concurrency { get; init; } = 12;
     public string? Provider { get; init; }
@@ -226,7 +226,7 @@ public sealed class OcrMcpService
 
     static OutputFormat ParseFormat(string? raw)
     {
-        var value = (raw ?? "both").Trim().ToLowerInvariant();
+        var value = (raw ?? "markdown").Trim().ToLowerInvariant();
         return value switch
         {
             "json" => OutputFormat.Json,

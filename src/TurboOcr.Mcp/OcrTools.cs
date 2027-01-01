@@ -48,7 +48,7 @@ public sealed class OcrTools
         [Description("Path folder input.")] string inputDirectory,
         [Description("Provider: 'salad' atau 'runpod'. Kosongkan untuk memakai settings.")] string? provider = null,
         [Description("Key GPU (lihat list_providers_gpus). Kosongkan untuk preset Standar provider: SaladCloud sm120-5080, RunPod sm120-pro4000. Cepat: sm120-5090 / sm120-pro4500.")] string? gpu = null,
-        [Description("Format output: 'json', 'markdown', atau 'both' (default both).")] string format = "both",
+        [Description("Format output: 'json', 'markdown', atau 'both' (default markdown).")] string format = "markdown",
         [Description("Sertakan subfolder input (default false).")] bool includeSubfolders = false,
         CancellationToken cancellationToken = default) =>
         ExecuteAsync(() => _service.EstimateCostAsync(inputDirectory, provider, gpu, format, includeSubfolders, cancellationToken));
@@ -57,7 +57,7 @@ public sealed class OcrTools
     public Task<string> StartOcr(
         [Description("Path folder input.")] string inputDirectory,
         [Description("Path folder output. Kosongkan untuk default '<input>/ocr-output'.")] string? outputDirectory = null,
-        [Description("Format output: 'json', 'markdown', atau 'both'.")] string format = "both",
+        [Description("Format output: 'json', 'markdown', atau 'both' (default markdown).")] string format = "markdown",
         [Description("DPI 50-300 (default 120).")] int dpi = 120,
         [Description("Concurrency 1-16 (default 12).")] int concurrency = 12,
         [Description("Provider: 'salad' atau 'runpod'. Kosongkan untuk memakai settings.")] string? provider = null,
