@@ -225,11 +225,41 @@ jobs:
             tar -C publish -czf "dist/turboocr-desktop-${{ matrix.rid }}.tar.gz" "${{ matrix.rid }}"
           fi
 
+      - name: Publish MCP self-contained
+        shell: bash
+        run: |
+          set -euo pipefail
+          dotnet publish src/TurboOcr.Mcp/TurboOcr.Mcp.csproj \
+            -c Release -r "${{ matrix.rid }}" --self-contained true \
+            -p:PublishSingleFile=true \
+            -p:Version="$VERSION" \
+            -p:InformationalVersion="$VERSION" \
+            -o "publish/mcp-${{ matrix.rid }}"
+
+      - name: Archive MCP
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p dist
+          STAGE="publish/mcp-stage/turboocr-mcp"
+          rm -rf "publish/mcp-stage"
+          mkdir -p "$STAGE"
+          cp -R "publish/mcp-${{ matrix.rid }}/." "$STAGE/"
+          rm -f "$STAGE"/*.pdb
+          chmod +x "$STAGE/TurboOcr.Mcp" 2>/dev/null || true
+          if [ "${{ matrix.archive }}" = "zip" ]; then
+            (cd publish/mcp-stage && 7z a "../../dist/turboocr-mcp-${{ matrix.rid }}.zip" turboocr-mcp)
+          else
+            tar -C publish/mcp-stage -czf "dist/turboocr-mcp-${{ matrix.rid }}.tar.gz" turboocr-mcp
+          fi
+
       - name: Upload build artifact
         uses: actions/upload-artifact@v7
         with:
           name: release-${{ matrix.rid }}
-          path: dist/turboocr-desktop-${{ matrix.rid }}.*
+          path: |
+            dist/turboocr-desktop-${{ matrix.rid }}.*
+            dist/turboocr-mcp-${{ matrix.rid }}.*
           if-no-files-found: error
 
   release:

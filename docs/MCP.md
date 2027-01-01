@@ -12,6 +12,27 @@
 - Satu job aktif pada satu waktu; lock file yang sama dipakai Desktop dan MCP.
 - Box GPU tetap dihapus otomatis di blok `finally` (sukses, gagal, cancel, timeout).
 
+## Unduh rilis
+
+Sejak rilis yang menyertakan MCP, setiap GitHub Release menyediakan binary siap pakai dengan tag/versi yang sama dengan Desktop:
+
+| Platform | Aset release |
+|---|---|
+| macOS Apple Silicon | `turboocr-mcp-osx-arm64.tar.gz` |
+| macOS Intel | `turboocr-mcp-osx-x64.tar.gz` |
+| Linux x64 | `turboocr-mcp-linux-x64.tar.gz` |
+| Windows x64 | `turboocr-mcp-win-x64.zip` |
+
+Ekstrak arsip (isi folder `turboocr-mcp/`), lalu arahkan `command` MCP client ke binary `TurboOcr.Mcp` (Windows: `TurboOcr.Mcp.exe`). Checksum tersedia di `SHA256SUMS.txt`.
+
+Contoh langkah di macOS/Linux:
+
+```bash
+mkdir -p "$HOME/.local/bin/turboocr-mcp"
+tar -xzf turboocr-mcp-osx-arm64.tar.gz -C "$HOME/.local/bin/turboocr-mcp" --strip-components=1
+chmod +x "$HOME/.local/bin/turboocr-mcp/TurboOcr.Mcp"
+```
+
 ## Build / publish
 
 ```bash
