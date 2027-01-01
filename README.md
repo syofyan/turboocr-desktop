@@ -93,6 +93,12 @@ Angka pada aplikasi adalah estimasi. Tagihan sebenarnya tetap mengikuti dashboar
 - Saat jendela ditutup ketika proses berjalan, aplikasi membatalkan proses dan menunggu penghapusan box selesai (maksimal 20 detik).
 - Jika proses dibunuh paksa (`SIGKILL`) atau mesin mati mendadak, penghapusan otomatis tidak dapat berjalan; periksa dashboard provider.
 
+### Auto-retry box gagal saat startup
+
+- Jika box/instance mati sebelum `/health/ready` siap (mis. node SaladCloud memakai driver CUDA lama), aplikasi mendeteksinya lewat status instance provider (`/containers/{id}/instances`), menghapus box gagal, lalu membuat box baru hingga **3 percobaan**.
+- Box yang masih aktif tetapi belum siap sampai `ReadyTimeout` habis **tidak** di-retry otomatis; kegagalan dilaporkan agar log bisa diperiksa.
+- Jika penghapusan box gagal, retry dihentikan untuk menghindari box orphan.
+
 ## Hasil pengujian
 
 Pengujian batch menggunakan dataset yang sama untuk setiap GPU:

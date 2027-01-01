@@ -33,6 +33,13 @@ public interface ICloudProvider
     /// </summary>
     Task<DateTimeOffset?> GetContainerStartedAtUtcAsync(ProviderCredential credential, string workspaceId, CancellationToken ct = default);
 
+    /// <summary>
+    /// True bila box masih memiliki instance aktif (allocating/downloading/creating/running/starting).
+    /// False bila tidak ada instance aktif; null bila status tidak dapat ditentukan.
+    /// Dipakai untuk mendeteksi kegagalan startup lebih cepat dari status container group.
+    /// </summary>
+    Task<bool?> HasActiveInstanceAsync(ProviderCredential credential, string workspaceId, CancellationToken ct = default);
+
     /// <summary>Env yang di-inject ke box (mis. TURBOOCR_API_KEY).</summary>
     Dictionary<string, string> BuildEnvironment(string boxApiKey);
 

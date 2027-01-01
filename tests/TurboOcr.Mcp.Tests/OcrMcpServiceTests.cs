@@ -108,6 +108,8 @@ public class OcrMcpServiceTests : IDisposable
         }
         public Task<DateTimeOffset?> GetContainerStartedAtUtcAsync(ProviderCredential credential, string workspaceId, CancellationToken ct = default) =>
             Task.FromResult<DateTimeOffset?>(DateTimeOffset.UtcNow.AddSeconds(-5));
+        public Task<bool?> HasActiveInstanceAsync(ProviderCredential credential, string workspaceId, CancellationToken ct = default) =>
+            Task.FromResult<bool?>(true);
         public Dictionary<string, string> BuildEnvironment(string boxApiKey) => new() { ["TURBOOCR_API_KEY"] = boxApiKey };
         public Dictionary<string, string> BuildProxyHeaders(ProviderCredential credential) => new();
     }

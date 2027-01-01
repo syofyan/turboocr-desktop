@@ -345,6 +345,7 @@ public sealed class OcrMcpService
             billing_duration_seconds = Math.Round(summary.BillingDuration.TotalSeconds, 2),
             estimated_cost_usd = Math.Round(summary.EstimatedCostUsd, 6),
             box_created = summary.BoxCreated,
+            startup_attempts = summary.StartupAttempts,
             fatal_error = summary.FatalError,
             cleanup_warning = summary.CleanupWarning,
             warnings = BuildWarnings(summary),
