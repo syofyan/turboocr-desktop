@@ -21,6 +21,10 @@ public sealed class OcrJobRequest
     public TimeSpan ReadyTimeout { get; init; } = TimeSpan.FromMinutes(20);
     public TimeSpan PollInterval { get; init; } = TimeSpan.FromSeconds(2);
     public IProgress<JobProgress>? Progress { get; init; }
+    /// <summary>Dipanggil setelah workspace/box berhasil dibuat (untuk mencatat state job/orphan cleanup).</summary>
+    public Action<string>? OnWorkspaceAllocated { get; init; }
+    /// <summary>Dipanggil setelah box berhasil dihapus (cleanup sukses).</summary>
+    public Action? OnWorkspaceReleased { get; init; }
 }
 
 public sealed class OcrJobException : Exception
@@ -182,6 +186,7 @@ public sealed class OcrJobService
             workspaceId = workspace.Id;
             if (string.IsNullOrWhiteSpace(workspaceId))
                 throw new OcrJobException("Provider tidak mengembalikan ID box.");
+            try { request.OnWorkspaceAllocated?.Invoke(workspaceId); } catch { /* callback state tidak boleh menggagalkan job */ }
 
             var proxyUrl = await EnsureProxyUrlAsync(request, workspace, ct).ConfigureAwait(false);
             Report("Menunggu box siap…");
@@ -257,6 +262,10 @@ public sealed class OcrJobService
             {
                 Report("Menghapus box…");
                 cleanupWarning = await CleanupAsync(request.Provider, request.Credential, workspaceId).ConfigureAwait(false);
+                if (cleanupWarning is null)
+                {
+                    try { request.OnWorkspaceReleased?.Invoke(); } catch { /* state callback best-effort */ }
+                }
             }
             billingEnd = DateTimeOffset.UtcNow;
         }

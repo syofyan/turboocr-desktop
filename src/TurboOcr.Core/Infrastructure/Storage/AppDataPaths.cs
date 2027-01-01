@@ -29,4 +29,10 @@ public static class AppDataPaths
 
     public static string SettingsFilePath(string? userDataRoot = null) =>
         Path.Combine(userDataRoot ?? UserDataRoot(), SettingsFileName);
+
+    public static string JobLockFilePath(string? userDataRoot = null) =>
+        Path.Combine(userDataRoot ?? UserDataRoot(), "ocr-job.lock");
+
+    public static string McpJobStateFilePath(string? userDataRoot = null) =>
+        Path.Combine(userDataRoot ?? UserDataRoot(), "mcp-job-state.json");
 }
