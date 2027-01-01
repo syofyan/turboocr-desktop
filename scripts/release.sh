@@ -11,8 +11,11 @@
 #   -h, --help          Tampilkan bantuan
 #
 # RID default: platform mesin saat ini.
-# Output: dist/turboocr-desktop-<versi>-<rid>.tar.gz (Linux/macOS) atau .zip (Windows).
-# Untuk macOS, arsip berisi "TurboOCR Desktop.app" lengkap dengan Info.plist dan AppIcon.icns.
+# Output:
+#   dist/turboocr-desktop-<versi>-<rid>.tar.gz (Linux/macOS) atau .zip (Windows)
+#   dist/turboocr-mcp-<versi>-<rid>.tar.gz (Linux/macOS) atau .zip (Windows)
+# Untuk macOS, arsip desktop berisi "TurboOCR Desktop.app" lengkap dengan Info.plist dan AppIcon.icns.
+# Arsip MCP berisi binary single-file self-contained "turboocr-mcp/TurboOcr.Mcp".
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
@@ -243,6 +246,38 @@ PLIST
 
   size="$(du -h "$artifact" | cut -f1 | tr -d ' ')"
   echo "    -> $artifact ($size)"
+
+  echo "==> Build TurboOCR MCP $VERSION untuk $rid"
+  mcp_work="$WORK_ROOT/mcp-$rid"
+  mcp_pub="$mcp_work/publish"
+  mcp_stage="$mcp_work/stage/turboocr-mcp"
+  mkdir -p "$mcp_pub" "$mcp_stage"
+
+  dotnet publish "src/TurboOcr.Mcp/TurboOcr.Mcp.csproj" \
+    -c Release -r "$rid" --self-contained true \
+    -p:PublishSingleFile=true \
+    -p:Version="$VERSION" \
+    -p:InformationalVersion="$VERSION" \
+    -o "$mcp_pub" \
+    --nologo
+
+  cp -R "$mcp_pub/." "$mcp_stage/"
+  rm -f "$mcp_stage"/*.pdb
+  chmod +x "$mcp_stage/TurboOcr.Mcp" 2>/dev/null || true
+
+  case "$rid" in
+    win-*)
+      mcp_artifact="$DIST/turboocr-mcp-${VERSION}-${rid}.zip"
+      archive_zip "$mcp_stage" "$mcp_artifact"
+      ;;
+    *)
+      mcp_artifact="$DIST/turboocr-mcp-${VERSION}-${rid}.tar.gz"
+      tar -C "$(dirname "$mcp_stage")" -czf "$mcp_artifact" "turboocr-mcp"
+      ;;
+  esac
+
+  mcp_size="$(du -h "$mcp_artifact" | cut -f1 | tr -d ' ')"
+  echo "    -> $mcp_artifact ($mcp_size)"
 done
 
 echo "Selesai. Versi $VERSION. Artefak ada di: $DIST"

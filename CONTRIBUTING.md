@@ -70,7 +70,7 @@ Rilis versi baru melalui **GitHub → Actions → Release → Run workflow**, la
 - membuat commit `chore(release): vX.Y.Z`,
 - membuat dan push tag `vX.Y.Z`,
 - menjalankan test,
-- membangun artefak `linux-x64`, `win-x64`, `osx-arm64`, `osx-x64`,
+- membangun artefak Desktop dan binary MCP (`turboocr-mcp-<rid>`) untuk `linux-x64`, `win-x64`, `osx-arm64`, `osx-x64`,
 - menerbitkan GitHub Release beserta catatan rilis dan `SHA256SUMS.txt`.
 
 Alternatif manual: push tag `v*` (mis. `v0.1.2`); workflow release tetap berjalan dengan urutan yang sama tanpa membuat commit versi otomatis.

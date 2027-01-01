@@ -16,7 +16,7 @@ Aplikasi desktop open source (MIT) untuk OCR batch dokumen PDF dan gambar menggu
 
 ## Unduh rilis
 
-Build siap pakai untuk macOS, Windows, dan Linux tersedia di halaman [Releases](https://github.com/syofyan/turboocr-desktop/releases). Setiap rilis memakai tag `vX.Y.Z` dan berisi arsip aplikasi *self-contained* serta file checksum `SHA256SUMS.txt`.
+Build siap pakai untuk macOS, Windows, dan Linux tersedia di halaman [Releases](https://github.com/syofyan/turboocr-desktop/releases). Setiap rilis memakai tag `vX.Y.Z` dan berisi arsip aplikasi Desktop *self-contained*, binary MCP `turboocr-mcp-<rid>` (single-file), serta file checksum `SHA256SUMS.txt`.
 
 ## Fitur
 
@@ -139,7 +139,7 @@ Catatan:
 
 ## MCP Server (AI Agent)
 
-Tersedia `TurboOcr.Mcp` sebagai MCP server lokal (stdio) agar AI Agent dapat memindai folder, melihat estimasi biaya, menjalankan OCR, memantau status, dan membaca hasil. Aplikasi Desktop tetap tersedia terpisah dan berbagi settings yang sama. Jika parameter `gpu` tidak diisi, MCP memakai preset **Standar** sesuai provider (SaladCloud RTX 5080 priority medium; RunPod RTX PRO 4000 Blackwell). Detail tools dan konfigurasi Claude Desktop/Cursor/Cline/OpenCode ada di [docs/MCP.md](docs/MCP.md).
+Tersedia `TurboOcr.Mcp` sebagai MCP server lokal (stdio; binary siap pakai tersedia di halaman [Releases](https://github.com/syofyan/turboocr-desktop/releases)) agar AI Agent dapat memindai folder, melihat estimasi biaya, menjalankan OCR, memantau status, dan membaca hasil. Aplikasi Desktop tetap tersedia terpisah dan berbagi settings yang sama. Jika parameter `gpu` tidak diisi, MCP memakai preset **Standar** sesuai provider (SaladCloud RTX 5080 priority medium; RunPod RTX PRO 4000 Blackwell). Detail tools dan konfigurasi Claude Desktop/Cursor/Cline/OpenCode ada di [docs/MCP.md](docs/MCP.md).
 
 ```bash
 dotnet run --project src/TurboOcr.Mcp -c Release
