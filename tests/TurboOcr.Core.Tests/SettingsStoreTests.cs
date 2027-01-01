@@ -85,7 +85,7 @@ public class SettingsStoreTests : IDisposable
         var loaded = store.Load();
 
         Assert.Equal("salad", loaded.ProviderKey);
-        Assert.Equal("v1.0.7", loaded.ImageTag);
+        Assert.Equal("v1.0.8", loaded.ImageTag);
         Assert.Equal(120, loaded.Dpi);
         Assert.Equal(12, loaded.Concurrency);
     }
@@ -99,7 +99,7 @@ public class SettingsStoreTests : IDisposable
 
         var loaded = new JsonSettingsStore(path).Load();
 
-        Assert.Equal("v1.0.7", loaded.ImageTag);
+        Assert.Equal("v1.0.8", loaded.ImageTag);
     }
 
     [Fact]

@@ -25,7 +25,7 @@ Build siap pakai untuk macOS, Windows, dan Linux tersedia di halaman [Releases](
 - **Output:** JSON, Markdown, atau keduanya (default **Markdown**). Hasil disimpan di subfolder `json/` dan/atau `markdown/`; struktur subfolder input dipertahankan.
 - **Provider:** SaladCloud, RunPod, dan GPUtw dengan API key sendiri. Tersedia tombol Tes Koneksi.
 - **GPU:** preset Standar/Cepat mengikuti provider. Harga dan stok live diperbarui otomatis saat aplikasi mulai, saat mengganti provider, dan lewat tombol Perbarui Harga dan Stok. Jika GPU terpilih stoknya habis, aplikasi otomatis memilih GPU lain yang tersedia.
-- **Image Docker:** tag terbaru dipilih otomatis dari Docker Hub (semver `vX.Y.Z`, maksimal 3 tag terbaru). Fallback internal: `v1.0.7`.
+- **Image Docker:** tag terbaru dipilih otomatis dari Docker Hub (semver `vX.Y.Z`, maksimal 3 tag terbaru). Fallback internal: `v1.0.8`.
 - **Progres dan ringkasan:** jumlah file selesai, halaman, sukses/gagal, halaman bertabel, durasi proses, durasi tertagih, estimasi biaya, serta daftar file gagal atau tanpa tabel.
 - **Buka Folder Hasil:** tombol tersedia setelah proses selesai.
 - **Pembatalan:** tombol Batalkan meminta konfirmasi lebih dahulu.

@@ -87,7 +87,7 @@ public class ImageTagServiceTests
         var catalog = await service.GetTagsAsync();
 
         Assert.True(catalog.UsedFallback);
-        Assert.Contains("v1.0.7", catalog.Tags.Select(t => t.Name));
+        Assert.Contains("v1.0.8", catalog.Tags.Select(t => t.Name));
         Assert.False(string.IsNullOrWhiteSpace(catalog.Error));
     }
 
@@ -112,6 +112,6 @@ public class ImageTagServiceTests
         var catalog = await service.GetTagsAsync();
 
         Assert.True(catalog.UsedFallback);
-        Assert.Contains("v1.0.7", catalog.Tags.Select(t => t.Name));
+        Assert.Contains("v1.0.8", catalog.Tags.Select(t => t.Name));
     }
 }

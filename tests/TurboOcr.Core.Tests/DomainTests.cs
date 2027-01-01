@@ -30,7 +30,7 @@ public class DomainTests
         var s = new AppSettings();
 
         Assert.Equal("salad", s.ProviderKey);
-        Assert.Equal("v1.0.7", s.ImageTag);
+        Assert.Equal("v1.0.8", s.ImageTag);
         Assert.Equal(120, s.Dpi);
         Assert.Equal(12, s.Concurrency);
         Assert.Equal("markdown", s.OutputFormat);
@@ -84,7 +84,7 @@ public class DomainTests
     [Fact]
     public void ImageCatalog_Default_RecommendsV106WithBuildRef()
     {
-        Assert.Equal("kapteng/dtractor-turboocr:v1.0.7", ImageCatalog.BuildImageRef("v1.0.7"));
+        Assert.Equal("kapteng/dtractor-turboocr:v1.0.8", ImageCatalog.BuildImageRef("v1.0.8"));
         Assert.NotEmpty(ImageCatalog.FallbackTags);
         Assert.Contains(ImageCatalog.FallbackTags, t => t.Name == ImageCatalog.FallbackTag);
     }

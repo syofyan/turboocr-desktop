@@ -104,7 +104,7 @@ public sealed class ImageTagCatalog
 public static class ImageCatalog
 {
     public const string Repository = "kapteng/dtractor-turboocr";
-    public const string FallbackTag = "v1.0.7";
+    public const string FallbackTag = "v1.0.8";
     public const string UpstreamRepoUrl = "https://github.com/aiptimizer/TurboOCR";
     public const string UpstreamBaseImage = "ghcr.io/aiptimizer/turboocr:v3.5.6";
 
