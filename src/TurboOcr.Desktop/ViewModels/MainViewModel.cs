@@ -208,6 +208,7 @@ public sealed partial class MainViewModel : ObservableObject
     [ObservableProperty] private string _saladPriority = "medium";
 
     [ObservableProperty] private string _runPodApiKey = "";
+    [ObservableProperty] private string _gpuTwApiKey = "";
 
     public ObservableCollection<ComputeOption> ComputeOptions { get; } = new();
     public ObservableCollection<GpuFamilyGroup> GpuFamilies { get; } = new();
@@ -296,6 +297,7 @@ public sealed partial class MainViewModel : ObservableObject
         _saladCountryCodes = _settings.SaladCountryCodes;
         _saladPriority = string.IsNullOrWhiteSpace(_settings.SaladPriority) ? "medium" : _settings.SaladPriority;
         _runPodApiKey = _settings.RunPodApiKey;
+        _gpuTwApiKey = _settings.GpuTwApiKey;
         _inputDirectory = _settings.InputDirectory;
         _outputDirectory = _settings.OutputDirectory;
         if (!string.IsNullOrWhiteSpace(_inputDirectory) && string.IsNullOrWhiteSpace(_outputDirectory))
@@ -314,6 +316,7 @@ public sealed partial class MainViewModel : ObservableObject
 
     public bool IsSaladSelected => string.Equals(SelectedProvider?.Provider.Key, "salad", StringComparison.OrdinalIgnoreCase);
     public bool IsRunPodSelected => string.Equals(SelectedProvider?.Provider.Key, "runpod", StringComparison.OrdinalIgnoreCase);
+    public bool IsGpuTwSelected => string.Equals(SelectedProvider?.Provider.Key, "gputw", StringComparison.OrdinalIgnoreCase);
     public bool IsNotRunning => !IsRunning;
 
     public bool IsExtractPage => CurrentPage == AppPage.Extract;
@@ -408,22 +411,16 @@ public sealed partial class MainViewModel : ObservableObject
     public bool IsStandarPresetSelected => string.Equals(SelectedComputeOption?.Key, StandarPresetKey, StringComparison.OrdinalIgnoreCase);
     public bool IsCepatPresetSelected => string.Equals(SelectedComputeOption?.Key, CepatPresetKey, StringComparison.OrdinalIgnoreCase);
 
-    public string StandarPresetSubtitle =>
-        PresetSubtitle(StandarPresetKey, IsRunPodSelected ? "RTX PRO 4000 Blackwell" : "RTX 5080",
-            IsRunPodSelected ? 0.57 : 0.21);
+    public string StandarPresetSubtitle => PresetSubtitle(StandarPresetKey);
+    public string CepatPresetSubtitle => PresetSubtitle(CepatPresetKey);
 
-    public string CepatPresetSubtitle =>
-        PresetSubtitle(CepatPresetKey, IsRunPodSelected ? "RTX PRO 4500 Blackwell" : "RTX 5090",
-            IsRunPodSelected ? 0.72 : 0.37);
-
-    string PresetSubtitle(string key, string fallbackTitle, double fallbackPrice)
+    string PresetSubtitle(string key)
     {
         var item = FindGpuItem(key);
+        if (item != null) return $"{item.PriceText} · {item.Title}";
         var option = ComputeOptions.FirstOrDefault(o => o.Key.Equals(key, StringComparison.OrdinalIgnoreCase));
-        var price = item?.PriceText
-                    ?? "$" + (option?.PricePerHour ?? fallbackPrice).ToString("0.00", CultureInfo.InvariantCulture) + "/jam";
-        var title = item?.Title ?? option?.Title ?? fallbackTitle;
-        return $"{price} · {title}";
+        if (option == null) return "";
+        return "$" + option.PricePerHour.ToString("0.00", CultureInfo.InvariantCulture) + "/jam · " + option.Title;
     }
 
     GpuOptionItem? FindGpuItem(string key) =>
@@ -495,6 +492,7 @@ public sealed partial class MainViewModel : ObservableObject
     {
         OnPropertyChanged(nameof(IsSaladSelected));
         OnPropertyChanged(nameof(IsRunPodSelected));
+        OnPropertyChanged(nameof(IsGpuTwSelected));
         HasConnectionTestError = false;
         HasConnectionTestSuccess = false;
         ConnectionTestMessage = "";
@@ -559,11 +557,16 @@ public sealed partial class MainViewModel : ObservableObject
         !string.IsNullOrWhiteSpace(SaladProject);
 
     bool HasRunPodCredential => !string.IsNullOrWhiteSpace(RunPodApiKey);
+    bool HasGpuTwCredential => !string.IsNullOrWhiteSpace(GpuTwApiKey);
 
     bool HasCredentialsFor(string providerKey) =>
-        providerKey.Equals("salad", StringComparison.OrdinalIgnoreCase)
-            ? HasSaladCredentials
-            : providerKey.Equals("runpod", StringComparison.OrdinalIgnoreCase) && HasRunPodCredential;
+        providerKey.ToLowerInvariant() switch
+        {
+            "salad" => HasSaladCredentials,
+            "runpod" => HasRunPodCredential,
+            "gputw" => HasGpuTwCredential,
+            _ => false,
+        };
 
     /// <summary>Refresh harga/stok otomatis saat startup atau ganti provider jika kredensial sudah lengkap.</summary>
     public void RefreshPricingIfCredentialsAvailable()
@@ -727,6 +730,9 @@ public sealed partial class MainViewModel : ObservableObject
 
     [RelayCommand]
     void SelectRunPod() => SelectProviderByKey("runpod");
+
+    [RelayCommand]
+    void SelectGpuTw() => SelectProviderByKey("gputw");
 
     void SelectProviderByKey(string key)
     {
@@ -1200,6 +1206,7 @@ public sealed partial class MainViewModel : ObservableObject
             SaladCountryCodes,
             SaladPriority,
             RunPodApiKey,
+            GpuTwApiKey,
             out credential,
             out error);
 
@@ -1226,6 +1233,7 @@ public sealed partial class MainViewModel : ObservableObject
         {
             ProviderKey = SelectedProvider.Provider.Key,
             RunPodApiKey = RunPodApiKey,
+            GpuTwApiKey = GpuTwApiKey,
             SaladApiKey = SaladApiKey,
             SaladOrganization = SaladOrganization,
             SaladProject = SaladProject,

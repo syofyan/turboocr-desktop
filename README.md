@@ -2,7 +2,7 @@
 
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 
-Aplikasi desktop open source (MIT) untuk OCR batch dokumen PDF dan gambar menggunakan GPU cloud **SaladCloud** atau **RunPod**. Pengguna tidak perlu memiliki GPU sendiri. Alur utama: pilih folder → pilih format → mulai → unduh hasil JSON/Markdown.
+Aplikasi desktop open source (MIT) untuk OCR batch dokumen PDF dan gambar menggunakan GPU cloud **SaladCloud**, **RunPod**, atau **GPUtw**. Pengguna tidak perlu memiliki GPU sendiri. Alur utama: pilih folder → pilih format → mulai → unduh hasil JSON/Markdown.
 
 > Proyek ini independen dan bukan produk resmi TurboOCR. Lihat [Kredit & atribusi](#kredit--atribusi).
 
@@ -23,7 +23,7 @@ Build siap pakai untuk macOS, Windows, dan Linux tersedia di halaman [Releases](
 - **Menu sederhana:** Provider GPU dan Proses OCR. Tag image aktif ditampilkan di kartu status pada sidebar.
 - **Input:** folder atau drag & drop, opsional termasuk subfolder. Mendukung PDF, PNG, JPG/JPEG, WEBP, BMP, dan TIF/TIFF. Maksimal 50 MB per file.
 - **Output:** JSON, Markdown, atau keduanya (default **Markdown**). Hasil disimpan di subfolder `json/` dan/atau `markdown/`; struktur subfolder input dipertahankan.
-- **Provider:** SaladCloud dan RunPod dengan API key sendiri. Tersedia tombol Tes Koneksi.
+- **Provider:** SaladCloud, RunPod, dan GPUtw dengan API key sendiri. Tersedia tombol Tes Koneksi.
 - **GPU:** preset Standar/Cepat mengikuti provider. Harga dan stok live diperbarui otomatis saat aplikasi mulai, saat mengganti provider, dan lewat tombol Perbarui Harga dan Stok. Jika GPU terpilih stoknya habis, aplikasi otomatis memilih GPU lain yang tersedia.
 - **Image Docker:** tag terbaru dipilih otomatis dari Docker Hub (semver `vX.Y.Z`, maksimal 3 tag terbaru). Fallback internal: `v1.0.5`.
 - **Progres dan ringkasan:** jumlah file selesai, halaman, sukses/gagal, halaman bertabel, durasi proses, durasi tertagih, estimasi biaya, serta daftar file gagal atau tanpa tabel.
@@ -39,8 +39,9 @@ Build siap pakai untuk macOS, Windows, dan Linux tersedia di halaman [Releases](
 |---|---|---|
 | SaladCloud | RTX 5080 (priority medium) | RTX 5090 (priority medium) |
 | RunPod | RTX PRO 4000 Blackwell | RTX PRO 4500 Blackwell |
+| GPUtw | RTX 4090 | RTX 5090 |
 
-Pilihan GPU lain juga tersedia di halaman Provider GPU, dikelompokkan berdasarkan arsitektur `sm_120` dan `sm_89`.
+Pilihan GPU lain juga tersedia di halaman Provider GPU, dikelompokkan berdasarkan arsitektur `sm_120` dan `sm_89`. Di GPUtw tersedia juga pilihan manual **RTX PRO 6000 96GB** (`sm120-pro6000`). DGX Spark 128GB belum didukung karena instance-nya ARM64, sedangkan image TurboOCR saat ini `amd64`.
 
 Ukuran pool pipeline ditentukan otomatis oleh desktop berdasarkan VRAM GPU: **8 GB → 1, 12 GB → 2, 16 GB → 2, 24 GB → 3, 32 GB ke atas → 4**.
 
@@ -76,6 +77,14 @@ Billing SaladCloud mulai saat container masuk state Starting/Running. Waktu undu
 
 Billing RunPod mulai sejak pod dibuat/di-request, termasuk waktu unduh image.
 
+### GPUtw
+
+1. Masuk ke [GPUtw Dashboard](https://gputw.ai/dashboard), buka **API Keys**, lalu buat API key dengan scope `catalog:read`, `instances:read`, `instances:create`, `instances:manage`, dan `ports:manage`.
+2. Isi **API Key GPUtw**.
+3. Referensi: <https://docs.gputw.ai/rest-api-quickstart>.
+
+Billing GPUtw mulai sejak deploy instance, termasuk waktu unduh image custom. Instance dihapus lewat `POST /api/instances/delete` di blok `finally`.
+
 ### Estimasi biaya
 
 Ringkasan menampilkan:
@@ -88,14 +97,14 @@ Angka pada aplikasi adalah estimasi. Tagihan sebenarnya tetap mengikuti dashboar
 ## Auto-stop
 
 - Box dibuat dengan API key TurboOCR acak per sesi.
-- Pada blok `finally`, aplikasi langsung menghapus resource: container group SaladCloud atau pod RunPod. Penghapusan diulang hingga 3 kali.
+- Pada blok `finally`, aplikasi langsung menghapus resource: container group SaladCloud, pod RunPod, atau instance GPUtw. Penghapusan diulang hingga 3 kali.
 - Jika penghapusan tetap gagal, ringkasan menampilkan peringatan agar box dihapus manual melalui dashboard provider.
 - Saat jendela ditutup ketika proses berjalan, aplikasi membatalkan proses dan menunggu penghapusan box selesai (maksimal 20 detik).
 - Jika proses dibunuh paksa (`SIGKILL`) atau mesin mati mendadak, penghapusan otomatis tidak dapat berjalan; periksa dashboard provider.
 
 ### Auto-retry box gagal saat startup
 
-- Jika box/instance mati sebelum `/health/ready` siap (mis. node SaladCloud memakai driver CUDA lama), aplikasi mendeteksinya lewat status instance provider (`/containers/{id}/instances`), menghapus box gagal, lalu membuat box baru hingga **3 percobaan**.
+- Jika box/instance mati sebelum `/health/ready` siap (mis. node SaladCloud memakai driver CUDA lama atau deploy GPUtw berstatus `FAILED`), aplikasi mendeteksinya lewat status instance provider (`/containers/{id}/instances` SaladCloud, pod RunPod, instance GPUtw), menghapus box gagal, lalu membuat box baru hingga **3 percobaan**.
 - Box yang masih aktif tetapi belum siap sampai `ReadyTimeout` habis **tidak** di-retry otomatis; kegagalan dilaporkan agar log bisa diperiksa.
 - Jika penghapusan box gagal, retry dihentikan untuk menghindari box orphan.
 
@@ -124,7 +133,7 @@ Pengujian batch menggunakan dataset yang sama untuk setiap GPU:
 
 Catatan:
 - Durasi proses mencakup unduh image/provisioning sampai box dihapus.
-- Durasi tertagih SaladCloud dihitung sejak container mulai (state Starting); RunPod sejak pod dibuat/di-request.
+- Durasi tertagih SaladCloud dihitung sejak container mulai (state Starting); RunPod dan GPUtw sejak pod/instance dibuat atau deploy (termasuk unduh image).
 - Tarif mengikuti harga live saat pengujian; tagihan aktual tetap mengikuti dashboard provider.
 
 ## Batasan
@@ -134,12 +143,13 @@ Catatan:
 - Rumus ilmiah tidak didukung karena fitur formula tidak diaktifkan.
 - Tidak ada input endpoint/URL manual atau mode memakai box yang sudah ada.
 - API key disimpan di file JSON lokal (`0600` di Unix), belum memakai OS keychain.
+- DGX Spark 128GB (GPUtw) belum didukung karena arsitektur ARM64; image TurboOCR saat ini hanya `linux/amd64`.
 - Tidak ada fitur pause/resume atau cache hasil.
 - Build v0.1 belum ditandatangani; macOS/Windows dapat menampilkan peringatan keamanan.
 
 ## MCP Server (AI Agent)
 
-Tersedia `TurboOcr.Mcp` sebagai MCP server lokal (stdio; binary siap pakai tersedia di halaman [Releases](https://github.com/syofyan/turboocr-desktop/releases)) agar AI Agent dapat memindai folder, melihat estimasi biaya, menjalankan OCR, memantau status, dan membaca hasil. Aplikasi Desktop tetap tersedia terpisah dan berbagi settings yang sama. Default format output MCP adalah **Markdown**; format JSON atau keduanya dapat diminta eksplisit lewat parameter `format`. Jika parameter `gpu` tidak diisi, MCP memakai preset **Standar** sesuai provider (SaladCloud RTX 5080 priority medium; RunPod RTX PRO 4000 Blackwell). Detail tools dan konfigurasi Claude Desktop/Cursor/Cline/OpenCode ada di [docs/MCP.md](docs/MCP.md).
+Tersedia `TurboOcr.Mcp` sebagai MCP server lokal (stdio; binary siap pakai tersedia di halaman [Releases](https://github.com/syofyan/turboocr-desktop/releases)) agar AI Agent dapat memindai folder, melihat estimasi biaya, menjalankan OCR, memantau status, dan membaca hasil. Aplikasi Desktop tetap tersedia terpisah dan berbagi settings yang sama. Default format output MCP adalah **Markdown**; format JSON atau keduanya dapat diminta eksplisit lewat parameter `format`. Jika parameter `gpu` tidak diisi, MCP memakai preset **Standar** sesuai provider (SaladCloud RTX 5080 priority medium; RunPod RTX PRO 4000 Blackwell; GPUtw RTX 4090). Detail tools dan konfigurasi Claude Desktop/Cursor/Cline/OpenCode ada di [docs/MCP.md](docs/MCP.md).
 
 ```bash
 dotnet run --project src/TurboOcr.Mcp -c Release

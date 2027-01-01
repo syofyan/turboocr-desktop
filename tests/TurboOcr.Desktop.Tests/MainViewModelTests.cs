@@ -222,19 +222,23 @@ public class MainViewModelTests : IDisposable
 
     static (MainViewModel Vm, VmFakeProvider Salad, VmFakeProvider RunPod, VmFakeFactory Factory, VmFakePicker Picker, VmFakeTagService Tags, VmFakeStore Store) CreateVm(
         AppSettings? settings = null, Action<VmFakeClient>? configureClient = null, IConfirmDialog? confirmDialog = null,
-        ComputeOption[]? runpodOptions = null, IFolderOpener? folderOpener = null, string? jobLockPath = null)
+        ComputeOption[]? runpodOptions = null, IFolderOpener? folderOpener = null, string? jobLockPath = null,
+        ComputeOption[]? gputwOptions = null)
     {
         var salad = new VmFakeProvider("salad", "SaladCloud");
         var runpod = runpodOptions is { Length: > 0 }
             ? new VmFakeProvider("runpod", "RunPod", runpodOptions)
             : new VmFakeProvider("runpod", "RunPod");
+        var gputw = gputwOptions is { Length: > 0 }
+            ? new VmFakeProvider("gputw", "GPUtw", gputwOptions)
+            : new VmFakeProvider("gputw", "GPUtw");
         var factory = new VmFakeFactory();
         configureClient?.Invoke(factory.Client);
         var picker = new VmFakePicker();
         var tags = new VmFakeTagService();
         var store = new VmFakeStore { Initial = settings ?? new AppSettings() };
         var jobService = new OcrJobService(factory, (_, _) => Task.CompletedTask);
-        var vm = new MainViewModel(store, new ICloudProvider[] { salad, runpod }, tags, picker, jobService,
+        var vm = new MainViewModel(store, new ICloudProvider[] { salad, runpod, gputw }, tags, picker, jobService,
             confirmDialog ?? new VmFakeConfirmDialog(), folderOpener ?? new VmFakeFolderOpener(),
             jobLockPath ?? Path.Combine(Path.GetTempPath(), $"turbo-ocr-test-{Guid.NewGuid():N}.lock"));
         return (vm, salad, runpod, factory, picker, tags, store);
@@ -305,6 +309,79 @@ public class MainViewModelTests : IDisposable
         Assert.Same(runpod, vm.SelectedProvider.Provider);
         Assert.Contains(vm.ComputeOptions, o => o.Key == "sm89-4090");
         Assert.Contains("$0.37/jam", vm.ComputePriceText);
+    }
+
+    [Fact]
+    public void Constructor_WithGpuTwSettings_LoadsGpuTwProviderAndKey()
+    {
+        var settings = new AppSettings
+        {
+            ProviderKey = "gputw",
+            GpuTwApiKey = "gt-key",
+            ComputeOptionKey = "sm120-5090",
+        };
+
+        var (vm, _, _, _, _, _, _) = CreateVm(settings);
+
+        Assert.Equal("gputw", vm.SelectedProvider.Provider.Key);
+        Assert.True(vm.IsGpuTwSelected);
+        Assert.False(vm.IsSaladSelected);
+        Assert.False(vm.IsRunPodSelected);
+        Assert.Equal("gt-key", vm.GpuTwApiKey);
+        Assert.Equal("sm120-5090", vm.SelectedComputeOption!.Key);
+    }
+
+    [Fact]
+    public void GpuTw_PresetsSelect4090StandarAnd5090Cepat()
+    {
+        var gputwOptions = new[]
+        {
+            new ComputeOption { Key = "sm89-4090", Title = "RTX 4090", Subtitle = "24 GB VRAM", VramGb = 24, PricePerHour = 0.70, FamilyKey = "sm_89", FamilyTitle = "Ada · sm_89", DefaultConcurrency = 12 },
+            new ComputeOption { Key = "sm120-5090", Title = "RTX 5090", Subtitle = "32 GB VRAM", VramGb = 32, PricePerHour = 0.94, FamilyKey = "sm_120", FamilyTitle = "Blackwell · sm_120", DefaultConcurrency = 12 },
+            new ComputeOption { Key = "sm120-pro6000", Title = "RTX PRO 6000", Subtitle = "96 GB VRAM", VramGb = 96, PricePerHour = 2.52, FamilyKey = "sm_120", FamilyTitle = "Blackwell · sm_120", DefaultConcurrency = 12 },
+        };
+        var (vm, _, _, _, _, _, _) = CreateVm(gputwOptions: gputwOptions);
+
+        vm.SelectGpuTwCommand.Execute(null);
+
+        Assert.True(vm.IsGpuTwSelected);
+        Assert.Equal(
+            new[] { "sm89-4090", "sm120-5090", "sm120-pro6000" },
+            vm.ComputeOptions.Select(o => o.Key).ToArray());
+        Assert.Contains("$0.70/jam", vm.StandarPresetSubtitle);
+        Assert.Contains("RTX 4090", vm.StandarPresetSubtitle);
+        Assert.Contains("$0.94/jam", vm.CepatPresetSubtitle);
+        Assert.Contains("RTX 5090", vm.CepatPresetSubtitle);
+
+        vm.SelectStandarCommand.Execute(null);
+        Assert.Equal("sm89-4090", vm.SelectedComputeOption!.Key);
+        Assert.True(vm.IsStandarPresetSelected);
+        Assert.False(vm.IsCepatPresetSelected);
+
+        vm.SelectCepatCommand.Execute(null);
+        Assert.Equal("sm120-5090", vm.SelectedComputeOption!.Key);
+        Assert.True(vm.IsCepatPresetSelected);
+        Assert.False(vm.IsStandarPresetSelected);
+    }
+
+    [Fact]
+    public async Task GpuTw_TestConnectionAndSaveSettings_UseAndPersistApiKey()
+    {
+        var (vm, _, _, _, _, _, store) = CreateVm();
+        vm.SelectGpuTwCommand.Execute(null);
+        vm.GpuTwApiKey = "gt-key";
+        var gputw = Assert.IsType<VmFakeProvider>(vm.Providers.Single(p => p.Provider.Key == "gputw").Provider);
+
+        await vm.TestConnectionCommand.ExecuteAsync(null);
+
+        Assert.Equal(1, gputw.ValidateCalls);
+        Assert.True(vm.HasConnectionTestSuccess);
+        Assert.False(vm.HasConnectionTestError);
+
+        vm.SaveSettings();
+
+        Assert.Equal("gputw", store.Saved!.ProviderKey);
+        Assert.Equal("gt-key", store.Saved.GpuTwApiKey);
     }
 
     [Fact]
