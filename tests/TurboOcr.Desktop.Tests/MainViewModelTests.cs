@@ -1,6 +1,7 @@
 using TurboOcr.Core.Application;
 using TurboOcr.Core.Application.Ports;
 using TurboOcr.Core.Domain;
+using TurboOcr.Core.Infrastructure.Storage;
 using TurboOcr.Desktop.Application.Ports;
 using TurboOcr.Desktop.ViewModels;
 using Xunit;
@@ -219,7 +220,7 @@ public class MainViewModelTests : IDisposable
 
     static (MainViewModel Vm, VmFakeProvider Salad, VmFakeProvider RunPod, VmFakeFactory Factory, VmFakePicker Picker, VmFakeTagService Tags, VmFakeStore Store) CreateVm(
         AppSettings? settings = null, Action<VmFakeClient>? configureClient = null, IConfirmDialog? confirmDialog = null,
-        ComputeOption[]? runpodOptions = null, IFolderOpener? folderOpener = null)
+        ComputeOption[]? runpodOptions = null, IFolderOpener? folderOpener = null, string? jobLockPath = null)
     {
         var salad = new VmFakeProvider("salad", "SaladCloud");
         var runpod = runpodOptions is { Length: > 0 }
@@ -232,7 +233,8 @@ public class MainViewModelTests : IDisposable
         var store = new VmFakeStore { Initial = settings ?? new AppSettings() };
         var jobService = new OcrJobService(factory, (_, _) => Task.CompletedTask);
         var vm = new MainViewModel(store, new ICloudProvider[] { salad, runpod }, tags, picker, jobService,
-            confirmDialog ?? new VmFakeConfirmDialog(), folderOpener ?? new VmFakeFolderOpener());
+            confirmDialog ?? new VmFakeConfirmDialog(), folderOpener ?? new VmFakeFolderOpener(),
+            jobLockPath ?? Path.Combine(Path.GetTempPath(), $"turbo-ocr-test-{Guid.NewGuid():N}.lock"));
         return (vm, salad, runpod, factory, picker, tags, store);
     }
 
@@ -573,6 +575,24 @@ public class MainViewModelTests : IDisposable
         Assert.Equal(150, store.Saved.Dpi);
         Assert.Equal(4, store.Saved.Concurrency);
         Assert.Equal("v1.0.5", store.Saved.ImageTag);
+    }
+
+    [Fact]
+    public async Task StartCommand_WhenJobLockHeld_ShowsBusyErrorWithoutCreatingBox()
+    {
+        AddPdf();
+        var lockPath = Path.Combine(Path.GetTempPath(), $"turbo-ocr-held-{Guid.NewGuid():N}.lock");
+        using var held = JobLock.TryAcquire(lockPath);
+        Assert.NotNull(held);
+        var (vm, salad, _, _, _, _, _) = CreateVm(jobLockPath: lockPath);
+        FillValidSalad(vm, _input, _output);
+        vm.IsFormatJson = true;
+
+        await vm.StartOcrCommand.ExecuteAsync(null);
+
+        Assert.True(vm.HasError);
+        Assert.Contains("sedang berjalan", vm.ErrorMessage);
+        Assert.Equal(0, salad.CreateCalls);
     }
 
     [Fact]

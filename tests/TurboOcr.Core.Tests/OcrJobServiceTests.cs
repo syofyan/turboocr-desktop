@@ -49,11 +49,13 @@ public class OcrJobServiceTests : IDisposable
         Progress = progress,
     };
 
-    OcrJobRequest BaseRequest(ICloudProvider provider, OutputFormat format = OutputFormat.Json, int concurrency = 2, IProgress<JobProgress>? progress = null, bool includeSubfolders = false)
+    OcrJobRequest BaseRequest(ICloudProvider provider, OutputFormat format = OutputFormat.Json, int concurrency = 2, IProgress<JobProgress>? progress = null, bool includeSubfolders = false, Action<string>? onWorkspaceAllocated = null, Action? onWorkspaceReleased = null)
     {
         var r = Request(provider, format, concurrency, progress);
         return new OcrJobRequest
         {
+            OnWorkspaceAllocated = onWorkspaceAllocated,
+            OnWorkspaceReleased = onWorkspaceReleased,
             Provider = r.Provider,
             Credential = r.Credential,
             ComputeOption = r.ComputeOption,
@@ -534,6 +536,38 @@ public class OcrJobServiceTests : IDisposable
         Assert.True(provider.ContainerStartCalls >= 1);
         Assert.True(summary.BillingDuration >= TimeSpan.Zero);
         Assert.True(summary.BillingDuration <= summary.Duration);
+    }
+
+    [Fact]
+    public async Task Run_WorkspaceCallbacks_AllocatedAndReleasedAfterCleanup()
+    {
+        AddPdf("a.pdf");
+        var provider = new FakeProvider();
+        var allocated = new List<string>();
+        var released = 0;
+        var service = new OcrJobService(new FakeFactory(), (_, _) => Task.CompletedTask);
+
+        var summary = await service.RunAsync(BaseRequest(provider,
+            onWorkspaceAllocated: id => allocated.Add(id),
+            onWorkspaceReleased: () => released++));
+
+        Assert.Null(summary.FatalError);
+        Assert.Equal(new[] { "box-1" }, allocated);
+        Assert.Equal(1, released);
+    }
+
+    [Fact]
+    public async Task Run_WorkspaceCallback_NotReleasedWhenCleanupFails()
+    {
+        AddPdf("a.pdf");
+        var provider = new FakeProvider { TerminateFailuresRemaining = 3 };
+        var released = 0;
+        var service = new OcrJobService(new FakeFactory(), (_, _) => Task.CompletedTask);
+
+        var summary = await service.RunAsync(BaseRequest(provider, onWorkspaceReleased: () => released++));
+
+        Assert.NotNull(summary.CleanupWarning);
+        Assert.Equal(0, released);
     }
 
     [Fact]

@@ -8,6 +8,7 @@ using CommunityToolkit.Mvvm.Input;
 using TurboOcr.Core.Application;
 using TurboOcr.Core.Application.Ports;
 using TurboOcr.Core.Domain;
+using TurboOcr.Core.Infrastructure.Storage;
 using TurboOcr.Desktop.Application.Ports;
 
 namespace TurboOcr.Desktop.ViewModels;
@@ -155,11 +156,13 @@ public sealed partial class MainViewModel : ObservableObject
     readonly OcrJobService _jobService;
     readonly IConfirmDialog _confirmDialog;
     readonly IFolderOpener _folderOpener;
+    readonly string? _jobLockPath;
 
     AppSettings _settings;
     OutputFormat _format;
     string _preferredComputeKey;
     CancellationTokenSource? _cts;
+    JobLock? _jobLock;
     Task<OcrJobSummary>? _jobTask;
     readonly Stopwatch _runStopwatch = new();
     CancellationTokenSource? _tickerCts;
@@ -266,7 +269,8 @@ public sealed partial class MainViewModel : ObservableObject
         IFolderPicker folderPicker,
         OcrJobService jobService,
         IConfirmDialog confirmDialog,
-        IFolderOpener folderOpener)
+        IFolderOpener folderOpener,
+        string? jobLockPath = null)
     {
         _settingsStore = settingsStore;
         _imageTagService = imageTagService;
@@ -274,6 +278,7 @@ public sealed partial class MainViewModel : ObservableObject
         _jobService = jobService;
         _confirmDialog = confirmDialog;
         _folderOpener = folderOpener;
+        _jobLockPath = jobLockPath;
         _settings = settingsStore.Load();
 
         Providers = providers.Select(p => new ProviderItem(p)).ToList();
@@ -982,6 +987,14 @@ public sealed partial class MainViewModel : ObservableObject
             Progress = CreateProgress(),
         };
 
+        var jobLock = JobLock.TryAcquire(_jobLockPath);
+        if (jobLock is null)
+        {
+            SetError("Masih ada proses OCR yang sedang berjalan (Desktop atau MCP). Tunggu sampai selesai.");
+            return;
+        }
+        _jobLock = jobLock;
+
         _pCompletedFiles = 0;
         _pTotalFiles = 0;
         _pCompletedPages = 0;
@@ -1029,6 +1042,8 @@ public sealed partial class MainViewModel : ObservableObject
             _tickerCts = null;
             _cts?.Dispose();
             _cts = null;
+            _jobLock?.Dispose();
+            _jobLock = null;
         }
     }
 
@@ -1168,36 +1183,17 @@ public sealed partial class MainViewModel : ObservableObject
         HasWarnings = Warnings.Count > 0;
     }
 
-    bool TryBuildCredential(ICloudProvider provider, out ProviderCredential credential, out string error)
-    {
-        credential = new ProviderCredential();
-        error = "";
-        if (provider.Key.Equals("salad", StringComparison.OrdinalIgnoreCase))
-        {
-            if (string.IsNullOrWhiteSpace(SaladApiKey)) { error = "API key SaladCloud belum diisi."; return false; }
-            if (string.IsNullOrWhiteSpace(SaladOrganization)) { error = "Organisasi SaladCloud belum diisi."; return false; }
-            if (string.IsNullOrWhiteSpace(SaladProject)) { error = "Proyek SaladCloud belum diisi."; return false; }
-            var (codes, codeError) = CountryCodeList.Parse(SaladCountryCodes);
-            if (codeError != null) { error = codeError; return false; }
-            credential = new ProviderCredential
-            {
-                ApiKey = SaladApiKey.Trim(),
-                Organization = SaladOrganization.Trim(),
-                Project = SaladProject.Trim(),
-                CountryCodes = codes,
-                Priority = string.IsNullOrWhiteSpace(SaladPriority) ? "high" : SaladPriority.Trim(),
-            };
-            return true;
-        }
-        if (provider.Key.Equals("runpod", StringComparison.OrdinalIgnoreCase))
-        {
-            if (string.IsNullOrWhiteSpace(RunPodApiKey)) { error = "API key RunPod belum diisi."; return false; }
-            credential = new ProviderCredential { ApiKey = RunPodApiKey.Trim() };
-            return true;
-        }
-        error = $"Provider tidak dikenali: {provider.Key}";
-        return false;
-    }
+    bool TryBuildCredential(ICloudProvider provider, out ProviderCredential credential, out string error) =>
+        ProviderCredentialResolver.TryBuild(
+            provider,
+            SaladApiKey,
+            SaladOrganization,
+            SaladProject,
+            SaladCountryCodes,
+            SaladPriority,
+            RunPodApiKey,
+            out credential,
+            out error);
 
     void SetError(string message)
     {

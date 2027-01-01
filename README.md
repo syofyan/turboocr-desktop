@@ -131,6 +131,14 @@ Catatan:
 - Tidak ada fitur pause/resume atau cache hasil.
 - Build v0.1 belum ditandatangani; macOS/Windows dapat menampilkan peringatan keamanan.
 
+## MCP Server (AI Agent)
+
+Tersedia `TurboOcr.Mcp` sebagai MCP server lokal (stdio) agar AI Agent dapat memindai folder, melihat estimasi biaya, menjalankan OCR, memantau status, dan membaca hasil. Aplikasi Desktop tetap tersedia terpisah dan berbagi settings yang sama. Detail tools dan konfigurasi Claude Desktop/Cursor/Cline ada di [docs/MCP.md](docs/MCP.md).
+
+```bash
+dotnet run --project src/TurboOcr.Mcp -c Release
+```
+
 ## Build dan test
 
 Prasyarat: .NET 10 SDK.
@@ -142,7 +150,6 @@ cd turboocr-desktop
 dotnet restore TurboOcr.Desktop.sln
 dotnet build TurboOcr.Desktop.sln -c Release --no-restore
 dotnet test TurboOcr.Desktop.sln -c Release --no-build
-
 dotnet run --project src/TurboOcr.Desktop -c Release
 ```
 

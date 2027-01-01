@@ -5,7 +5,7 @@
 Aplikasi desktop .NET 10 + Avalonia 12.1.6 (MVVM, CommunityToolkit.Mvvm) dengan pemisahan ketat:
 
 ```text
-src/TurboOcr.Core/          class library .NET 10 tanpa dependensi UI (dipakai Desktop dan, nanti, MCP)
+src/TurboOcr.Core/          class library .NET 10 tanpa dependensi UI (dipakai Desktop dan MCP)
   Domain/           model provider-agnostic + perilaku murni (CloudModels, AppSettings, OcrModels, ImageCatalog)
   Application/
     Ports/          ICloudProvider, ITurboOcrClient/Factory, ISettingsStore, IImageTagService
@@ -23,6 +23,11 @@ src/TurboOcr.Desktop/       aplikasi Avalonia (referensi TurboOcr.Core)
   Infrastructure/Platform/ ShellFolderOpener
   ViewModels/       MainViewModel
   Views/            MainWindow.axaml, AvaloniaFolderPicker, AvaloniaConfirmDialog
+
+src/TurboOcr.Mcp/           MCP server lokal (stdio, referensi TurboOcr.Core)
+  OcrTools          deklarasi tools MCP (scan_input, list_providers_gpus, estimate_cost, start_ocr,
+                    get_job_status, cancel_job, get_job_summary, list_results, read_result)
+  OcrMcpService     manajemen job, lock lintas proses, state orphan, validasi path/parameter
 ```
 
 ## UI & navigasi
