@@ -151,7 +151,7 @@ public sealed class GpuTwProvider : ICloudProvider
         if (string.IsNullOrWhiteSpace(image))
             throw new CloudProviderException(0, "Image TurboOCR belum dipilih.");
         if (!HasExplicitNonLatestTag(image))
-            throw new CloudProviderException(0, "GPUtw memerlukan tag image eksplisit non-latest (mis. v1.0.5) atau digest.");
+            throw new CloudProviderException(0, "GPUtw memerlukan tag image eksplisit non-latest (mis. v1.0.6) atau digest.");
         if (!CatalogNames.TryGetValue(spec.ComputeOptionKey ?? "", out var catalogName))
             throw new CloudProviderException(0, $"Pilihan GPU tidak dikenali untuk GPUtw: {spec.ComputeOptionKey}");
 

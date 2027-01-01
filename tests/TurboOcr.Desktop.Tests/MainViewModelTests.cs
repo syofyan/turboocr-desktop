@@ -277,9 +277,9 @@ public class MainViewModelTests : IDisposable
         Assert.False(vm.IsSaladSelected);
         Assert.Equal("rp-key", vm.RunPodApiKey);
         Assert.Equal("sm89-4090", vm.SelectedComputeOption!.Key);
-        Assert.Equal("v1.0.5", vm.ImageTags[0].Name);
-        Assert.Equal("v1.0.5", vm.SelectedImageTag!.Name);
-        Assert.Equal("v1.0.5", vm.ActiveImageText);
+        Assert.Equal("v1.0.6", vm.ImageTags[0].Name);
+        Assert.Equal("v1.0.6", vm.SelectedImageTag!.Name);
+        Assert.Equal("v1.0.6", vm.ActiveImageText);
         Assert.Contains("bawaan", vm.ImageTagStatus);
         Assert.Equal(OutputFormat.Markdown, vm.SelectedFormat);
         Assert.True(vm.IsFormatMarkdown);
@@ -511,8 +511,8 @@ public class MainViewModelTests : IDisposable
         await vm.RefreshTagsCommand.ExecuteAsync(null);
 
         Assert.Contains("Gagal", vm.ImageTagStatus);
-        Assert.Contains("v1.0.5", vm.ImageTags.Select(t => t.Name));
-        Assert.Equal("v1.0.5", vm.SelectedImageTag!.Name);
+        Assert.Contains("v1.0.6", vm.ImageTags.Select(t => t.Name));
+        Assert.Equal("v1.0.6", vm.SelectedImageTag!.Name);
     }
 
     [Fact]
@@ -962,7 +962,7 @@ public class MainViewModelTests : IDisposable
 
         Assert.True(clean);
         Assert.NotNull(store.Saved);
-        Assert.Equal("v1.0.5", store.Saved!.ImageTag);
+        Assert.Equal("v1.0.6", store.Saved!.ImageTag);
     }
 
     [Fact]
