@@ -102,14 +102,19 @@ jobs:
           import sys
           from pathlib import Path
           version = sys.argv[1]
-          path = Path("src/TurboOcr.Desktop/TurboOcr.Desktop.csproj")
-          text = path.read_text(encoding="utf-8")
-          updated, count = re.subn(r"<Version>[^<]*</Version>", f"<Version>{version}</Version>", text, count=1)
-          if count != 1:
-              raise SystemExit("Tag <Version> tidak ditemukan di csproj")
-          path.write_text(updated, encoding="utf-8")
+          paths = [
+              Path("src/TurboOcr.Desktop/TurboOcr.Desktop.csproj"),
+              Path("src/TurboOcr.Core/TurboOcr.Core.csproj"),
+              Path("src/TurboOcr.Mcp/TurboOcr.Mcp.csproj"),
+          ]
+          for path in paths:
+              text = path.read_text(encoding="utf-8")
+              updated, count = re.subn(r"<Version>[^<]*</Version>", f"<Version>{version}</Version>", text, count=1)
+              if count != 1:
+                  raise SystemExit(f"Tag <Version> tidak ditemukan di {path}")
+              path.write_text(updated, encoding="utf-8")
           PY
-          git add src/TurboOcr.Desktop/TurboOcr.Desktop.csproj
+          git add src/TurboOcr.Desktop/TurboOcr.Desktop.csproj src/TurboOcr.Core/TurboOcr.Core.csproj src/TurboOcr.Mcp/TurboOcr.Mcp.csproj
           git commit -m "chore(release): $TAG"
           git tag -a "$TAG" -m "TurboOCR Desktop $TAG"
           git push origin HEAD:main
