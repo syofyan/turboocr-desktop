@@ -4,6 +4,7 @@ using Avalonia.Markup.Xaml;
 using TurboOcr.Core.Application;
 using TurboOcr.Core.Application.Ports;
 using TurboOcr.Core.Infrastructure.DockerHub;
+using TurboOcr.Core.Infrastructure.GpuTw;
 using TurboOcr.Core.Infrastructure.Ocr;
 using TurboOcr.Desktop.Infrastructure.Platform;
 using TurboOcr.Core.Infrastructure.RunPod;
@@ -31,6 +32,7 @@ public partial class App : AvaloniaApplication
             {
                 new SaladCloudProvider(apiHttp),
                 new RunPodProvider(apiHttp),
+                new GpuTwProvider(apiHttp),
             };
             var settingsStore = new JsonSettingsStore(JsonSettingsStore.DefaultPath());
             var tagService = new DockerHubTagService(dockerHttp);

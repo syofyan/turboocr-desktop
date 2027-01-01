@@ -22,6 +22,7 @@ public class SettingsStoreTests : IDisposable
         {
             ProviderKey = "runpod",
             RunPodApiKey = "rp-secret",
+            GpuTwApiKey = "gt-secret",
             SaladApiKey = "salad-secret",
             SaladOrganization = "my-org",
             SaladProject = "proj",
@@ -42,6 +43,7 @@ public class SettingsStoreTests : IDisposable
 
         Assert.Equal("runpod", loaded.ProviderKey);
         Assert.Equal("rp-secret", loaded.RunPodApiKey);
+        Assert.Equal("gt-secret", loaded.GpuTwApiKey);
         Assert.Equal("salad-secret", loaded.SaladApiKey);
         Assert.Equal("my-org", loaded.SaladOrganization);
         Assert.Equal("proj", loaded.SaladProject);

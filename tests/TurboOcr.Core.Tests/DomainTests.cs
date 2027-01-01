@@ -37,6 +37,18 @@ public class DomainTests
         Assert.False(s.IncludeSubfolders);
         Assert.Equal("default", s.SaladProject);
         Assert.Equal("medium", s.SaladPriority);
+        Assert.Equal("", s.GpuTwApiKey);
+    }
+
+    [Fact]
+    public void GpuPresets_GpuTw_Uses4090StandarAnd5090Cepat()
+    {
+        Assert.Equal("sm89-4090", GpuPresets.StandarKey("gputw"));
+        Assert.Equal("sm120-5090", GpuPresets.CepatKey("gputw"));
+        Assert.Equal("sm120-5080", GpuPresets.StandarKey("salad"));
+        Assert.Equal("sm120-5090", GpuPresets.CepatKey("salad"));
+        Assert.Equal("sm120-pro4000", GpuPresets.StandarKey("runpod"));
+        Assert.Equal("sm120-pro4500", GpuPresets.CepatKey("runpod"));
     }
 
     [Theory]

@@ -62,10 +62,19 @@ public class OcrMcpServiceTests : IDisposable
 
     sealed class FakeProvider : ICloudProvider
     {
-        public string Key => "salad";
-        public string DisplayName => "SaladCloud";
-        public bool BillsFromRequestStart => false;
-        public IReadOnlyList<ComputeOption> ComputeOptions { get; } = new[]
+        public FakeProvider(
+            string key = "salad",
+            string displayName = "SaladCloud",
+            bool billsFromRequestStart = false,
+            IReadOnlyList<ComputeOption>? options = null)
+        {
+            Key = key;
+            DisplayName = displayName;
+            BillsFromRequestStart = billsFromRequestStart;
+            ComputeOptions = options ?? DefaultOptions;
+        }
+
+        static readonly IReadOnlyList<ComputeOption> DefaultOptions = new[]
         {
             new ComputeOption
             {
@@ -78,6 +87,11 @@ public class OcrMcpServiceTests : IDisposable
                 PricePerHour = 0.37, FamilyKey = "sm_120", FamilyTitle = "Blackwell", DefaultConcurrency = 12,
             },
         };
+
+        public string Key { get; }
+        public string DisplayName { get; }
+        public bool BillsFromRequestStart { get; }
+        public IReadOnlyList<ComputeOption> ComputeOptions { get; }
         public List<WorkspaceSpec> Specs { get; } = new();
         public List<string> Terminated { get; } = new();
         public bool GpuAvailable { get; set; } = true;
@@ -88,19 +102,14 @@ public class OcrMcpServiceTests : IDisposable
         public Task<IReadOnlyList<ComputePriceQuote>> GetLivePricingAsync(ProviderCredential credential, CancellationToken ct = default)
         {
             LastCredential = credential;
-            return Task.FromResult<IReadOnlyList<ComputePriceQuote>>(new[]
+            IReadOnlyList<ComputePriceQuote> quotes = ComputeOptions.Select(o => new ComputePriceQuote
             {
-                new ComputePriceQuote
-                {
-                    ComputeOptionKey = "sm120-5080", PricePerHour = 0.21,
-                    Availability = GpuAvailable ? "HIGH" : "NONE", Available = GpuAvailable,
-                },
-                new ComputePriceQuote
-                {
-                    ComputeOptionKey = "sm120-5090", PricePerHour = LivePrice,
-                    Availability = GpuAvailable ? "HIGH" : "NONE", Available = GpuAvailable,
-                },
-            });
+                ComputeOptionKey = o.Key,
+                PricePerHour = o.PricePerHour,
+                Availability = GpuAvailable ? "HIGH" : "NONE",
+                Available = GpuAvailable,
+            }).ToList();
+            return Task.FromResult(quotes);
         }
         public Task<CloudWorkspace> CreateWorkspaceAsync(ProviderCredential credential, WorkspaceSpec spec, CancellationToken ct = default)
         {
@@ -378,6 +387,79 @@ public class OcrMcpServiceTests : IDisposable
         Assert.Equal(0.37, gpu.GetProperty("price_per_hour_usd").GetDouble(), 3);
         Assert.Equal("cepat", gpu.GetProperty("preset").GetString());
         Assert.Equal("v1.0.6", result.GetProperty("latest_image_tag").GetString());
+    }
+
+    [Fact]
+    public async Task ListProvidersGpus_GpuTw_ShowsPresetDefaultsAndConfiguredKey()
+    {
+        var store = new FakeSettingsStore();
+        store.Settings.ProviderKey = "gputw";
+        store.Settings.GpuTwApiKey = "gt-secret-123";
+        var options = new[]
+        {
+            new ComputeOption { Key = "sm89-4090", Title = "RTX 4090", Subtitle = "24 GB VRAM", VramGb = 24, PricePerHour = 0.70, FamilyKey = "sm_89", FamilyTitle = "Ada · sm_89", DefaultConcurrency = 12 },
+            new ComputeOption { Key = "sm120-5090", Title = "RTX 5090", Subtitle = "32 GB VRAM", VramGb = 32, PricePerHour = 0.94, FamilyKey = "sm_120", FamilyTitle = "Blackwell · sm_120", DefaultConcurrency = 12 },
+            new ComputeOption { Key = "sm120-pro6000", Title = "RTX PRO 6000", Subtitle = "96 GB VRAM", VramGb = 96, PricePerHour = 2.52, FamilyKey = "sm_120", FamilyTitle = "Blackwell · sm_120", DefaultConcurrency = 12 },
+        };
+        var gputw = new FakeProvider("gputw", "GPUtw", true, options);
+        var service = new OcrMcpService(
+            store,
+            new ICloudProvider[] { gputw },
+            new FakeTagService(),
+            new OcrJobService(new FakeClientFactory()),
+            _userData,
+            TimeSpan.FromSeconds(5));
+
+        var result = Parse(await service.ListProvidersGpusAsync());
+
+        var providerNode = result.GetProperty("providers")[0];
+        Assert.Equal("gputw", providerNode.GetProperty("key").GetString());
+        Assert.Equal("sm89-4090", providerNode.GetProperty("default_gpu_key").GetString());
+        Assert.Equal("sm89-4090", providerNode.GetProperty("presets").GetProperty("standar").GetString());
+        Assert.Equal("sm120-5090", providerNode.GetProperty("presets").GetProperty("cepat").GetString());
+        Assert.True(providerNode.GetProperty("credentials_configured").GetBoolean());
+        Assert.True(providerNode.GetProperty("bills_from_request_start").GetBoolean());
+        Assert.Equal("gt-secret-123", gputw.LastCredential?.ApiKey);
+        var gpus = providerNode.GetProperty("gpus").EnumerateArray().ToList();
+        Assert.Equal(3, gpus.Count);
+        Assert.Equal("standar", gpus.Single(g => g.GetProperty("key").GetString() == "sm89-4090").GetProperty("preset").GetString());
+        Assert.Equal("cepat", gpus.Single(g => g.GetProperty("key").GetString() == "sm120-5090").GetProperty("preset").GetString());
+        Assert.Equal("sm120-pro6000", gpus.Single(g => g.GetProperty("key").GetString() == "sm120-pro6000").GetProperty("key").GetString());
+    }
+
+    [Fact]
+    public async Task ListProvidersGpus_GpuTwEnvKey_EnablesCredentialsWithoutSettingsKey()
+    {
+        var previous = Environment.GetEnvironmentVariable("TURBOOCR_GPUTW_API_KEY");
+        try
+        {
+            Environment.SetEnvironmentVariable("TURBOOCR_GPUTW_API_KEY", "env-gt-key");
+            var store = new FakeSettingsStore();
+            store.Settings.ProviderKey = "gputw";
+            store.Settings.GpuTwApiKey = "";
+            var options = new[]
+            {
+                new ComputeOption { Key = "sm89-4090", Title = "RTX 4090", Subtitle = "24 GB VRAM", VramGb = 24, PricePerHour = 0.70, FamilyKey = "sm_89", FamilyTitle = "Ada · sm_89", DefaultConcurrency = 12 },
+            };
+            var gputw = new FakeProvider("gputw", "GPUtw", true, options);
+            var service = new OcrMcpService(
+                store,
+                new ICloudProvider[] { gputw },
+                new FakeTagService(),
+                new OcrJobService(new FakeClientFactory()),
+                _userData,
+                TimeSpan.FromSeconds(5));
+
+            var result = Parse(await service.ListProvidersGpusAsync());
+
+            var providerNode = result.GetProperty("providers")[0];
+            Assert.True(providerNode.GetProperty("credentials_configured").GetBoolean());
+            Assert.Equal("env-gt-key", gputw.LastCredential?.ApiKey);
+        }
+        finally
+        {
+            Environment.SetEnvironmentVariable("TURBOOCR_GPUTW_API_KEY", previous);
+        }
     }
 
     [Fact]
