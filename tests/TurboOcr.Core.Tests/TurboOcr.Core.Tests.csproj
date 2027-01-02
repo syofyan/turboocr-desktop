@@ -9,6 +9,9 @@
     <PackageReference Include="xunit.runner.visualstudio" Version="3.1.4" />
   </ItemGroup>
   <ItemGroup>
+    <Compile Include="..\Shared\ManualTimeProvider.cs" Link="TestSupport\ManualTimeProvider.cs" />
+  </ItemGroup>
+  <ItemGroup>
     <ProjectReference Include="..\..\src\TurboOcr.Core\TurboOcr.Core.csproj" />
   </ItemGroup>
 </Project>

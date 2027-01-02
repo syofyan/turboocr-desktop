@@ -51,6 +51,7 @@ dotnet run --project src/TurboOcr.Mcp -c Release
 - Test tidak boleh membutuhkan API key asli atau jaringan; gunakan fake HTTP/provider, `FakeOcrClient`, dan direktori temp.
 - Jalankan seluruh test (Core, Desktop, MCP) sebelum membuka PR; build Release harus tanpa warning (warning diperlakukan sebagai error).
 - Cek format dengan `dotnet format TurboOcr.Desktop.sln --verify-no-changes --no-restore` (CI juga menjalankannya).
+- Test yang bergantung waktu memakai injeksi `TimeProvider` / `ManualTimeProvider` (`tests/Shared/`); hindari delay nyata untuk timeout atau ticker.
 - Cakup jalur lifecycle: sukses, gagal per file, gagal provisioning, auto-retry startup, timeout, cancel, cleanup retry.
 
 ## Alur perubahan dan Pull Request

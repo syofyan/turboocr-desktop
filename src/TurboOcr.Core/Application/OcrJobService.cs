@@ -1,4 +1,3 @@
-using System.Diagnostics;
 using System.Globalization;
 using System.Security.Cryptography;
 using TurboOcr.Core.Application.Ports;
@@ -58,22 +57,25 @@ public sealed class OcrJobService
     readonly ITurboOcrClientFactory _clientFactory;
     readonly Func<TimeSpan, CancellationToken, Task> _delay;
     readonly Func<string> _apiKeyGenerator;
+    readonly TimeProvider _timeProvider;
 
     public OcrJobService(
         ITurboOcrClientFactory clientFactory,
         Func<TimeSpan, CancellationToken, Task>? delay = null,
-        Func<string>? apiKeyGenerator = null)
+        Func<string>? apiKeyGenerator = null,
+        TimeProvider? timeProvider = null)
     {
         _clientFactory = clientFactory;
         _delay = delay ?? Task.Delay;
         _apiKeyGenerator = apiKeyGenerator ?? GenerateApiKey;
+        _timeProvider = timeProvider ?? TimeProvider.System;
     }
 
     public static string GenerateApiKey() =>
         Convert.ToHexString(RandomNumberGenerator.GetBytes(32)).ToLowerInvariant();
 
-    public static string GenerateWorkspaceName() =>
-        $"turboocr-{DateTime.UtcNow:yyyyMMdd-HHmmss}-{Convert.ToHexString(RandomNumberGenerator.GetBytes(3)).ToLowerInvariant()}";
+    public static string GenerateWorkspaceName(TimeProvider? timeProvider = null) =>
+        $"turboocr-{(timeProvider ?? TimeProvider.System).GetUtcNow().UtcDateTime:yyyyMMdd-HHmmss}-{Convert.ToHexString(RandomNumberGenerator.GetBytes(3)).ToLowerInvariant()}";
 
     static void ValidateRequest(OcrJobRequest request)
     {
@@ -97,10 +99,11 @@ public sealed class OcrJobService
     public async Task<OcrJobSummary> RunAsync(OcrJobRequest request, CancellationToken ct = default)
     {
         ValidateRequest(request);
-        var totalSw = Stopwatch.StartNew();
+        var totalStart = _timeProvider.GetTimestamp();
+        TimeSpan TotalElapsed() => _timeProvider.GetElapsedTime(totalStart);
         var files = InputFileDiscovery.Discover(request.InputDirectory, request.IncludeSubfolders);
         if (files.Count == 0)
-            return BasicSummary(request, totalSw.Elapsed, "Tidak ada file PDF atau gambar yang didukung di folder input.");
+            return BasicSummary(request, TotalElapsed(), "Tidak ada file PDF atau gambar yang didukung di folder input.");
 
         var layout = new OcrOutputLayout(request.OutputDirectory, request.Format);
         layout.EnsureDirectories();
@@ -139,7 +142,7 @@ public sealed class OcrJobService
                 Files = failed,
                 TotalFiles = files.Count,
                 FailedFiles = failed.Count,
-                Duration = totalSw.Elapsed,
+                Duration = TotalElapsed(),
                 ProviderKey = request.Provider.Key,
                 ComputeOptionTitle = request.ComputeOption.Title,
                 PricePerHour = request.ComputeOption.PricePerHour,
@@ -158,7 +161,7 @@ public sealed class OcrJobService
                 totalPageUnits,
                 Volatile.Read(ref counters.RequestsCompleted),
                 totalRequests,
-                totalSw.Elapsed,
+                TotalElapsed(),
                 phase,
                 currentFile));
 
@@ -172,7 +175,7 @@ public sealed class OcrJobService
         var boxKey = "";
         DateTimeOffset? billingStart = null;
         var billedBeforeCurrent = TimeSpan.Zero;
-        var billingEnd = DateTimeOffset.UtcNow;
+        var billingEnd = _timeProvider.GetUtcNow();
         var startupAttempts = 0;
         ITurboOcrClient? client = null;
 
@@ -195,14 +198,14 @@ public sealed class OcrJobService
 
                 var spec = new WorkspaceSpec
                 {
-                    Name = GenerateWorkspaceName(),
+                    Name = GenerateWorkspaceName(_timeProvider),
                     Image = request.ImageRef,
                     ComputeOptionKey = request.ComputeOption.Key,
                     Environment = env,
                     DiskGb = 50,
                     ExposedPort = 8090,
                 };
-                var createRequestedAt = DateTimeOffset.UtcNow;
+                var createRequestedAt = _timeProvider.GetUtcNow();
                 var workspace = await request.Provider.CreateWorkspaceAsync(request.Credential, spec, ct).ConfigureAwait(false);
                 // RunPod menagih sejak pod dibuat/di-request; SaladCloud baru menagih sejak
                 // container mulai (state Starting), yang diambil setelah box merespons.
@@ -228,7 +231,7 @@ public sealed class OcrJobService
                 {
                     if (billingStart.HasValue)
                     {
-                        var failedAt = DateTimeOffset.UtcNow;
+                        var failedAt = _timeProvider.GetUtcNow();
                         if (failedAt > billingStart.Value) billedBeforeCurrent += failedAt - billingStart.Value;
                         billingStart = null;
                     }
@@ -265,7 +268,7 @@ public sealed class OcrJobService
                     {
                         var result = await ProcessOneAsync(
                             client, layout, request, entry, estimates[idx], counters, totalPageUnits, totalRequests,
-                            files.Count, totalSw, Report, ct).ConfigureAwait(false);
+                            files.Count, _timeProvider, Report, ct).ConfigureAwait(false);
                         results[idx] = result;
                         Interlocked.Add(ref counters.CompletedPages, result.Success && result.Pages > 0 ? result.Pages : estimates[idx]);
                         finished = true;
@@ -320,7 +323,7 @@ public sealed class OcrJobService
                     try { request.OnWorkspaceReleased?.Invoke(); } catch { /* state callback best-effort */ }
                 }
             }
-            billingEnd = DateTimeOffset.UtcNow;
+            billingEnd = _timeProvider.GetUtcNow();
         }
 
         var finalFiles = results.Where(r => r != null).Select(r => r!).ToList();
@@ -339,7 +342,7 @@ public sealed class OcrJobService
             TablePages = finalFiles.Where(f => f.Success).Sum(f => f.TablePages),
             Tables = finalFiles.Where(f => f.Success).Sum(f => f.Tables),
             ZeroTableFiles = finalFiles.Count(f => f.Success && f.TablePages == 0),
-            Duration = totalSw.Elapsed,
+            Duration = TotalElapsed(),
             BillingDuration = billingDuration,
             EstimatedCostUsd = CostEstimator.EstimateUsd(request.ComputeOption.PricePerHour, billingDuration),
             ProviderKey = request.Provider.Key,
@@ -363,11 +366,11 @@ public sealed class OcrJobService
         int totalPageUnits,
         int totalRequests,
         int totalFiles,
-        Stopwatch totalSw,
+        TimeProvider timeProvider,
         Action<string, string?> report,
         CancellationToken ct)
     {
-        var sw = Stopwatch.StartNew();
+        var swStarted = timeProvider.GetTimestamp();
         var rel = entry.RelativePath;
         var jsonPath = "";
         var mdPath = "";
@@ -432,7 +435,7 @@ public sealed class OcrJobService
                 Warning = warning,
                 JsonOutputPath = jsonPath,
                 MarkdownOutputPath = mdPath,
-                Duration = sw.Elapsed,
+                Duration = timeProvider.GetElapsedTime(swStarted),
             };
         }
         catch (OperationCanceledException) when (ct.IsCancellationRequested)
@@ -450,7 +453,7 @@ public sealed class OcrJobService
                 Requests = requests,
                 JsonOutputPath = jsonPath,
                 MarkdownOutputPath = mdPath,
-                Duration = sw.Elapsed,
+                Duration = timeProvider.GetElapsedTime(swStarted),
             };
         }
     }
@@ -459,11 +462,11 @@ public sealed class OcrJobService
     {
         var url = workspace.ProxyBaseUrl;
         if (!string.IsNullOrWhiteSpace(url)) return url;
-        var deadline = DateTimeOffset.UtcNow + request.ReadyTimeout;
+        var deadline = _timeProvider.GetUtcNow() + request.ReadyTimeout;
         while (string.IsNullOrWhiteSpace(url))
         {
             ct.ThrowIfCancellationRequested();
-            if (DateTimeOffset.UtcNow >= deadline)
+            if (_timeProvider.GetUtcNow() >= deadline)
                 throw new OcrJobException("Box tidak memberikan URL proxy sampai batas waktu habis.");
             await _delay(request.PollInterval, ct).ConfigureAwait(false);
             var refreshed = await request.Provider.GetWorkspaceAsync(request.Credential, workspace.Id, ct).ConfigureAwait(false);
@@ -475,7 +478,7 @@ public sealed class OcrJobService
     async Task<(DateTimeOffset UrlReachableAtUtc, DateTimeOffset? ContainerStartedAtUtc)> WaitReadyAsync(
         ITurboOcrClient client, OcrJobRequest request, string workspaceId, CancellationToken ct)
     {
-        var startedWaitingAt = DateTimeOffset.UtcNow;
+        var startedWaitingAt = _timeProvider.GetUtcNow();
         var deadline = startedWaitingAt + request.ReadyTimeout;
         var urlReachableAt = default(DateTimeOffset);
         DateTimeOffset? containerStartedAt = null;
@@ -504,7 +507,7 @@ public sealed class OcrJobService
             ct.ThrowIfCancellationRequested();
             if (urlReachableAt == default && await client.CheckLiveAsync(ct).ConfigureAwait(false))
             {
-                urlReachableAt = DateTimeOffset.UtcNow;
+                urlReachableAt = _timeProvider.GetUtcNow();
                 if (!request.Provider.BillsFromRequestStart && !containerStartChecked)
                 {
                     containerStartChecked = true;
@@ -513,12 +516,12 @@ public sealed class OcrJobService
             }
             if (await client.CheckReadyAsync(ct).ConfigureAwait(false))
             {
-                if (urlReachableAt == default) urlReachableAt = DateTimeOffset.UtcNow;
+                if (urlReachableAt == default) urlReachableAt = _timeProvider.GetUtcNow();
                 if (!request.Provider.BillsFromRequestStart && containerStartedAt == null)
                     containerStartedAt = await TryGetContainerStartedAsync().ConfigureAwait(false);
                 return (urlReachableAt, containerStartedAt);
             }
-            var now = DateTimeOffset.UtcNow;
+            var now = _timeProvider.GetUtcNow();
             if (now >= deadline)
                 throw new OcrJobException($"Box tidak siap (/health/ready) dalam {request.ReadyTimeout.TotalMinutes:0.#} menit.");
             if (now - startedWaitingAt >= request.StartupInstanceGrace &&

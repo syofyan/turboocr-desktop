@@ -4,6 +4,7 @@ using TurboOcr.Core.Application.Ports;
 using TurboOcr.Core.Domain;
 using TurboOcr.Core.Infrastructure.Storage;
 using TurboOcr.Mcp;
+using TurboOcr.TestSupport;
 using Xunit;
 
 namespace TurboOcr.Mcp.Tests;
@@ -94,6 +95,7 @@ public class OcrMcpServiceTests : IDisposable
         public IReadOnlyList<ComputeOption> ComputeOptions { get; }
         public List<WorkspaceSpec> Specs { get; } = new();
         public List<string> Terminated { get; } = new();
+        public TaskCompletionSource CreateCalled { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
         public bool GpuAvailable { get; set; } = true;
         public double LivePrice { get; set; } = 0.37;
         public ProviderCredential? LastCredential { get; private set; }
@@ -114,6 +116,7 @@ public class OcrMcpServiceTests : IDisposable
         public Task<CloudWorkspace> CreateWorkspaceAsync(ProviderCredential credential, WorkspaceSpec spec, CancellationToken ct = default)
         {
             Specs.Add(spec);
+            CreateCalled.TrySetResult();
             return Task.FromResult(new CloudWorkspace
             {
                 Id = "box-1",
@@ -168,7 +171,7 @@ public class OcrMcpServiceTests : IDisposable
     }
 
     (OcrMcpService Service, FakeProvider Provider, FakeClientFactory Factory, FakeSettingsStore Store) CreateService(
-        Action<AppSettings>? configure = null)
+        Action<AppSettings>? configure = null, TimeProvider? timeProvider = null)
     {
         var store = new FakeSettingsStore();
         configure?.Invoke(store.Settings);
@@ -178,9 +181,10 @@ public class OcrMcpServiceTests : IDisposable
             store,
             new ICloudProvider[] { provider },
             new FakeTagService(),
-            new OcrJobService(factory),
+            new OcrJobService(factory, timeProvider: timeProvider),
             _userData,
-            TimeSpan.FromSeconds(5));
+            TimeSpan.FromSeconds(5),
+            timeProvider);
         return (service, provider, factory, store);
     }
 
@@ -329,6 +333,7 @@ public class OcrMcpServiceTests : IDisposable
             Confirm = true,
         }));
         var jobId = start.GetProperty("job_id").GetString()!;
+        await provider.CreateCalled.Task.WaitAsync(TimeSpan.FromSeconds(5));
 
         var runningSummary = Parse(await service.GetJobSummaryAsync(jobId));
         Assert.False(runningSummary.GetProperty("completed").GetBoolean());
@@ -351,6 +356,69 @@ public class OcrMcpServiceTests : IDisposable
         var lockPath = AppDataPaths.JobLockFilePath(_userData);
         using var reacquired = JobLock.TryAcquire(lockPath);
         Assert.NotNull(reacquired);
+    }
+
+    [Fact]
+    public async Task GetJobStatus_ElapsedUsesInjectedTimeProvider()
+    {
+        AddFile("a.pdf", "%PDF-1.4\n<< /Type /Page >>\n");
+        var startedAt = new DateTimeOffset(2027, 1, 2, 1, 2, 3, TimeSpan.Zero);
+        var time = new ManualTimeProvider(startedAt);
+        var (service, _, factory, _) = CreateService(timeProvider: time);
+        var gate = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
+        factory.Client.JsonGate = gate;
+
+        var start = Parse(await service.StartOcrAsync(new StartOcrArgs
+        {
+            InputDirectory = _input,
+            Format = "json",
+            Confirm = true,
+        }));
+        var jobId = start.GetProperty("job_id").GetString()!;
+
+        time.Advance(TimeSpan.FromSeconds(5));
+        var status = Parse(await service.GetJobStatusAsync(jobId));
+        var cancel = Parse(await service.CancelJobAsync(jobId));
+        gate.TrySetResult(true);
+
+        Assert.Equal("running", status.GetProperty("status").GetString());
+        Assert.Equal(5.0, status.GetProperty("elapsed_seconds").GetDouble(), 3);
+        Assert.Equal(startedAt, status.GetProperty("started_at_utc").GetDateTimeOffset().ToUniversalTime());
+        Assert.True(cancel.GetProperty("cancellation_requested").GetBoolean());
+        Assert.Equal("cancelled", cancel.GetProperty("status").GetString());
+    }
+
+    [Fact]
+    public async Task StartOcr_PrunesCompletedAndFailedJobsBeyondRetentionLimit()
+    {
+        AddFile("a.pdf", "%PDF-1.4\n<< /Type /Page >>\n");
+        var time = new ManualTimeProvider();
+        var (service, _, _, _) = CreateService(timeProvider: time);
+        var ids = new List<string>();
+        var failingOutput = Path.Combine(_input, "a.pdf", "out");
+
+        for (var i = 0; i < 21; i++)
+        {
+            var start = Parse(await service.StartOcrAsync(new StartOcrArgs
+            {
+                InputDirectory = _input,
+                OutputDirectory = failingOutput,
+                Format = "json",
+                Confirm = true,
+            }));
+            var jobId = start.GetProperty("job_id").GetString()!;
+            ids.Add(jobId);
+
+            var status = await WaitForTerminalAsync(service, jobId);
+            Assert.Equal("failed", status.GetProperty("status").GetString());
+            time.Advance(TimeSpan.FromSeconds(1));
+        }
+
+        await Assert.ThrowsAsync<McpToolException>(() => service.GetJobStatusAsync(ids[0]));
+        var oldestKept = Parse(await service.GetJobStatusAsync(ids[1]));
+        Assert.Equal("failed", oldestKept.GetProperty("status").GetString());
+        var latest = Parse(await service.GetJobStatusAsync(ids[^1]));
+        Assert.Equal("failed", latest.GetProperty("status").GetString());
     }
 
     [Fact]

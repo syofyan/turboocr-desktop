@@ -4,6 +4,7 @@ using TurboOcr.Core.Domain;
 using TurboOcr.Core.Infrastructure.Storage;
 using TurboOcr.Desktop.Application.Ports;
 using TurboOcr.Desktop.ViewModels;
+using TurboOcr.TestSupport;
 using Xunit;
 
 namespace TurboOcr.Desktop.Tests;
@@ -226,7 +227,7 @@ public class MainViewModelTests : IDisposable
     static (MainViewModel Vm, VmFakeProvider Salad, VmFakeProvider RunPod, VmFakeFactory Factory, VmFakePicker Picker, VmFakeTagService Tags, VmFakeStore Store) CreateVm(
         AppSettings? settings = null, Action<VmFakeClient>? configureClient = null, IConfirmDialog? confirmDialog = null,
         ComputeOption[]? runpodOptions = null, IFolderOpener? folderOpener = null, string? jobLockPath = null,
-        ComputeOption[]? gputwOptions = null)
+        ComputeOption[]? gputwOptions = null, TimeProvider? timeProvider = null)
     {
         var salad = new VmFakeProvider("salad", "SaladCloud");
         var runpod = runpodOptions is { Length: > 0 }
@@ -243,7 +244,8 @@ public class MainViewModelTests : IDisposable
         var jobService = new OcrJobService(factory, (_, _) => Task.CompletedTask);
         var vm = new MainViewModel(store, new ICloudProvider[] { salad, runpod, gputw }, tags, picker, jobService,
             confirmDialog ?? new VmFakeConfirmDialog(), folderOpener ?? new VmFakeFolderOpener(),
-            jobLockPath ?? Path.Combine(Path.GetTempPath(), $"turbo-ocr-test-{Guid.NewGuid():N}.lock"));
+            jobLockPath ?? Path.Combine(Path.GetTempPath(), $"turbo-ocr-test-{Guid.NewGuid():N}.lock"),
+            timeProvider);
         return (vm, salad, runpod, factory, picker, tags, store);
     }
 
@@ -897,6 +899,7 @@ public class MainViewModelTests : IDisposable
     public async Task ProgressElapsed_TicksEverySecondWhileJobIsRunning()
     {
         AddPdf();
+        var time = new ManualTimeProvider();
         var readyStarted = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         var (vm, _, _, _, _, _, _) = CreateVm(configureClient: client =>
         {
@@ -906,23 +909,22 @@ public class MainViewModelTests : IDisposable
                 await Task.Delay(Timeout.Infinite, ct);
                 return true;
             };
-        });
+        }, timeProvider: time);
         FillValidSalad(vm, _input, _output);
         var startTask = vm.StartOcrCommand.ExecuteAsync(null);
         await readyStarted.Task;
         var initial = vm.ProgressText;
         Assert.StartsWith("0/1 file · 0/1 halaman", initial);
 
-        // Poll sampai ticker (1 dtk) memperbarui durasi; longgar agar tahan
-        // terhadap jitter scheduling di CI.
-        var deadline = DateTime.UtcNow.AddSeconds(6);
+        time.Advance(TimeSpan.FromSeconds(1));
+        var deadline = DateTime.UtcNow.AddSeconds(1);
         while (DateTime.UtcNow < deadline && vm.ProgressText == initial)
-            await Task.Delay(150);
+            await Task.Delay(10);
 
         var later = vm.ProgressText;
         Assert.NotEqual(initial, later);
         Assert.StartsWith("0/1 file · 0/1 halaman", later);
-        Assert.DoesNotContain("00:00", later);
+        Assert.Contains("00:01", later);
 
         await vm.ShutdownAsync(TimeSpan.FromSeconds(5));
         await startTask;

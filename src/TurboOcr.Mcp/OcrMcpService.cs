@@ -43,7 +43,7 @@ public sealed class OcrMcpService
         public string ProviderKey { get; }
         public string GpuKey { get; }
         public string ImageRef { get; }
-        public DateTimeOffset StartedAtUtc { get; } = DateTimeOffset.UtcNow;
+        public DateTimeOffset StartedAtUtc { get; }
         public CancellationTokenSource Cts { get; } = new();
         public object Sync { get; } = new();
         public JobProgress? Progress { get; private set; }
@@ -55,7 +55,7 @@ public sealed class OcrMcpService
         public JobLock? Lock { get; set; }
         public Task Task { get; set; } = Task.CompletedTask;
 
-        public JobRecord(string id, string inputDirectory, string outputDirectory, string providerKey, string gpuKey, string imageRef)
+        public JobRecord(string id, string inputDirectory, string outputDirectory, string providerKey, string gpuKey, string imageRef, DateTimeOffset startedAtUtc)
         {
             Id = id;
             InputDirectory = inputDirectory;
@@ -63,6 +63,7 @@ public sealed class OcrMcpService
             ProviderKey = providerKey;
             GpuKey = gpuKey;
             ImageRef = imageRef;
+            StartedAtUtc = startedAtUtc;
         }
 
         public void UpdateProgress(JobProgress progress)
@@ -152,6 +153,7 @@ public sealed class OcrMcpService
     readonly JobStateStore _stateStore;
     readonly string _lockPath;
     readonly TimeSpan _readyTimeout;
+    readonly TimeProvider _timeProvider;
     readonly object _gate = new();
     readonly Dictionary<string, JobRecord> _jobs = new(StringComparer.Ordinal);
     JobRecord? _activeJob;
@@ -162,7 +164,8 @@ public sealed class OcrMcpService
         IImageTagService imageTagService,
         OcrJobService jobService,
         string? userDataRoot = null,
-        TimeSpan? readyTimeout = null)
+        TimeSpan? readyTimeout = null,
+        TimeProvider? timeProvider = null)
     {
         _settingsStore = settingsStore;
         _providers = providers.ToArray();
@@ -172,6 +175,7 @@ public sealed class OcrMcpService
         _lockPath = AppDataPaths.JobLockFilePath(userDataRoot);
         _stateStore = new JobStateStore(AppDataPaths.McpJobStateFilePath(userDataRoot));
         _readyTimeout = readyTimeout ?? TimeSpan.FromMinutes(20);
+        _timeProvider = timeProvider ?? TimeProvider.System;
     }
 
     AppSettings LoadEffectiveSettings()
@@ -391,7 +395,7 @@ public sealed class OcrMcpService
         return warnings;
     }
 
-    static object BuildStatusObject(JobRecord job)
+    static object BuildStatusObject(JobRecord job, DateTimeOffset now)
     {
         var progress = job.GetProgress();
         var summary = job.GetSummary();
@@ -407,7 +411,7 @@ public sealed class OcrMcpService
             started_at_utc = job.StartedAtUtc,
             elapsed_seconds = summary != null
                 ? Math.Round(summary.Duration.TotalSeconds, 2)
-                : Math.Round((DateTimeOffset.UtcNow - job.StartedAtUtc).TotalSeconds, 2),
+                : Math.Round((now - job.StartedAtUtc).TotalSeconds, 2),
             progress = progress == null ? null : new
             {
                 completed_files = progress.CompletedFiles,
@@ -683,12 +687,13 @@ public sealed class OcrMcpService
                 jobLock.Dispose();
                 throw new McpToolException("job_busy", "Masih ada job OCR yang berjalan.");
             }
-            var jobId = $"job-{DateTimeOffset.UtcNow:yyyyMMdd-HHmmss}-{Convert.ToHexString(Guid.NewGuid().ToByteArray(), 0, 3).ToLowerInvariant()}";
-            job = new JobRecord(jobId, input, output, provider.Key, option.Key, imageRef) { Lock = jobLock };
+            var now = _timeProvider.GetUtcNow();
+            var jobId = $"job-{now:yyyyMMdd-HHmmss}-{Convert.ToHexString(Guid.NewGuid().ToByteArray(), 0, 3).ToLowerInvariant()}";
+            job = new JobRecord(jobId, input, output, provider.Key, option.Key, imageRef, now) { Lock = jobLock };
             _activeJob = job;
             _jobs[job.Id] = job;
             foreach (var old in _jobs.Values
-                         .Where(j => !ReferenceEquals(j, job) && j.GetSummary() != null)
+                         .Where(j => !ReferenceEquals(j, job) && !string.Equals(j.Status, "running", StringComparison.Ordinal))
                          .OrderBy(j => j.StartedAtUtc)
                          .Take(Math.Max(0, _jobs.Count - 20)))
                 _jobs.Remove(old.Id);
@@ -715,7 +720,7 @@ public sealed class OcrMcpService
                 JobId = job.Id,
                 ProviderKey = provider.Key,
                 WorkspaceId = workspaceId,
-                UpdatedAtUtc = DateTimeOffset.UtcNow,
+                UpdatedAtUtc = _timeProvider.GetUtcNow(),
             }),
             OnWorkspaceReleased = () => _stateStore.Clear(),
         };
@@ -742,7 +747,7 @@ public sealed class OcrMcpService
     }
 
     public Task<object> GetJobStatusAsync(string jobId, CancellationToken ct = default) =>
-        Task.FromResult(BuildStatusObject(FindJob(jobId)));
+        Task.FromResult(BuildStatusObject(FindJob(jobId), _timeProvider.GetUtcNow()));
 
     public Task<object> GetJobSummaryAsync(string jobId, CancellationToken ct = default)
     {
@@ -750,7 +755,7 @@ public sealed class OcrMcpService
         var summary = job.GetSummary();
         if (summary == null)
         {
-            var status = BuildStatusObject(job);
+            var status = BuildStatusObject(job, _timeProvider.GetUtcNow());
             using var doc = JsonDocument.Parse(McpJson.Serialize(status));
             var root = doc.RootElement;
             var running = new Dictionary<string, object?>
@@ -775,7 +780,7 @@ public sealed class OcrMcpService
     {
         var job = FindJob(jobId);
         if (job.GetSummary() != null || job.Status is "cancelled" or "failed")
-            return BuildStatusObject(job);
+            return BuildStatusObject(job, _timeProvider.GetUtcNow());
 
         job.RequestCancel();
         var completed = false;
@@ -792,7 +797,7 @@ public sealed class OcrMcpService
         {
             completed = true;
         }
-        var status = BuildStatusObject(job);
+        var status = BuildStatusObject(job, _timeProvider.GetUtcNow());
         using var doc = JsonDocument.Parse(McpJson.Serialize(status));
         var dict = JsonSerializer.Deserialize<Dictionary<string, object?>>(doc.RootElement.GetRawText());
         dict ??= new Dictionary<string, object?>();
