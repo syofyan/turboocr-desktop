@@ -95,6 +95,7 @@ public class OcrMcpServiceTests : IDisposable
         public IReadOnlyList<ComputeOption> ComputeOptions { get; }
         public List<WorkspaceSpec> Specs { get; } = new();
         public List<string> Terminated { get; } = new();
+        public TaskCompletionSource CreateCalled { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
         public bool GpuAvailable { get; set; } = true;
         public double LivePrice { get; set; } = 0.37;
         public ProviderCredential? LastCredential { get; private set; }
@@ -115,6 +116,7 @@ public class OcrMcpServiceTests : IDisposable
         public Task<CloudWorkspace> CreateWorkspaceAsync(ProviderCredential credential, WorkspaceSpec spec, CancellationToken ct = default)
         {
             Specs.Add(spec);
+            CreateCalled.TrySetResult();
             return Task.FromResult(new CloudWorkspace
             {
                 Id = "box-1",
@@ -331,6 +333,7 @@ public class OcrMcpServiceTests : IDisposable
             Confirm = true,
         }));
         var jobId = start.GetProperty("job_id").GetString()!;
+        await provider.CreateCalled.Task.WaitAsync(TimeSpan.FromSeconds(5));
 
         var runningSummary = Parse(await service.GetJobSummaryAsync(jobId));
         Assert.False(runningSummary.GetProperty("completed").GetBoolean());
