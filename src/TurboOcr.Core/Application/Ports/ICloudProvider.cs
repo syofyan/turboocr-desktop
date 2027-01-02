@@ -34,6 +34,14 @@ public interface ICloudProvider
     Task<DateTimeOffset?> GetContainerStartedAtUtcAsync(ProviderCredential credential, string workspaceId, CancellationToken ct = default);
 
     /// <summary>
+    /// Billing ledger aktual untuk workspace/instance jika provider menyediakannya
+    /// (mis. GPUtw GET /instances/{id}/runs). Null bila provider tidak mendukung / data belum tersedia;
+    /// pemanggil lalu memakai estimasi lokal.
+    /// </summary>
+    Task<WorkspaceBilling?> GetBillingAsync(ProviderCredential credential, string workspaceId, CancellationToken ct = default) =>
+        Task.FromResult<WorkspaceBilling?>(null);
+
+    /// <summary>
     /// True bila box masih memiliki instance aktif (allocating/downloading/creating/running/starting).
     /// False bila tidak ada instance aktif; null bila status tidak dapat ditentukan.
     /// Dipakai untuk mendeteksi kegagalan startup lebih cepat dari status container group.

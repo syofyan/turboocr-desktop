@@ -140,7 +140,7 @@ Untuk GPUtw, buat API key dengan scope `catalog:read`, `instances:read`, `instan
 | `start_ocr` | Mulai job OCR berbayar; wajib `confirm=true`; langsung mengembalikan `job_id`. |
 | `get_job_status` | Status, fase, progres file/halaman, ringkasan sementara. |
 | `cancel_job` | Batalkan job dan tunggu cleanup box (maks. 30 detik). |
-| `get_job_summary` | Ringkasan akhir: sukses/gagal, halaman, durasi, biaya, file. |
+| `get_job_summary` | Ringkasan akhir: sukses/gagal, halaman, durasi, biaya (`billing_source`: `provider` bila memakai ledger GPUtw, atau `calculated`), file. |
 | `list_results` | Daftar file hasil relatif terhadap folder output. |
 | `read_result` | Baca isi file `.md`/`.json` dengan `offset_chars` dan `max_chars`. |
 

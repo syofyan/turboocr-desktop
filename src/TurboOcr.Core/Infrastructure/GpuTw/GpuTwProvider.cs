@@ -67,7 +67,8 @@ public sealed class GpuTwProvider : ICloudProvider
 
     public string Key => "gputw";
     public string DisplayName => "GPUtw";
-    public bool BillsFromRequestStart => true;
+    // Compute GPUtw dimeter selama RUNNING; billing run aktual diambil dari /instances/{id}/runs.
+    public bool BillsFromRequestStart => false;
     public IReadOnlyList<ComputeOption> ComputeOptions => Options;
 
     public async Task ValidateCredentialsAsync(ProviderCredential credential, CancellationToken ct = default)
@@ -270,6 +271,43 @@ public sealed class GpuTwProvider : ICloudProvider
 
     public Task<DateTimeOffset?> GetContainerStartedAtUtcAsync(ProviderCredential credential, string workspaceId, CancellationToken ct = default) =>
         Task.FromResult<DateTimeOffset?>(null);
+
+    public async Task<WorkspaceBilling?> GetBillingAsync(ProviderCredential credential, string workspaceId, CancellationToken ct = default)
+    {
+        EnsureApiKey(credential);
+        using var req = NewRequest(HttpMethod.Get,
+            $"/instances/{Uri.EscapeDataString(workspaceId)}/runs?limit=200", credential.ApiKey);
+        using var resp = await _http.SendAsync(req, ct).ConfigureAwait(false);
+        if (resp.StatusCode == HttpStatusCode.NotFound)
+            return null;
+        if (!resp.IsSuccessStatusCode)
+            throw await ErrorAsync(resp, ct).ConfigureAwait(false);
+
+        var text = await resp.Content.ReadAsStringAsync(ct).ConfigureAwait(false);
+        using var doc = JsonDocument.Parse(text);
+        var runs = new List<WorkspaceBillingRun>();
+        if (doc.RootElement.ValueKind == JsonValueKind.Object &&
+            doc.RootElement.TryGetProperty("data", out var data) &&
+            data.ValueKind == JsonValueKind.Array)
+        {
+            foreach (var item in data.EnumerateArray())
+            {
+                if (item.ValueKind != JsonValueKind.Object) continue;
+                runs.Add(new WorkspaceBillingRun
+                {
+                    Id = Str(item, "id"),
+                    StartedAtUtc = ParseDate(Str(item, "startedAt")),
+                    EndedAtUtc = ParseDate(Str(item, "endedAt")),
+                    EndStatus = Str(item, "endStatus"),
+                    HourlyRate = Double(item, "hourlyRate") ?? 0,
+                    DurationSeconds = Int(item, "durationSec"),
+                    ExtraPortFee = Double(item, "extraPortFee") ?? 0,
+                    Active = item.TryGetProperty("active", out var active) && active.ValueKind == JsonValueKind.True,
+                });
+            }
+        }
+        return new WorkspaceBilling { Runs = runs };
+    }
 
     public async Task<bool?> HasActiveInstanceAsync(ProviderCredential credential, string workspaceId, CancellationToken ct = default)
     {

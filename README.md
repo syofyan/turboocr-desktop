@@ -83,16 +83,16 @@ Billing RunPod mulai sejak pod dibuat/di-request, termasuk waktu unduh image.
 2. Isi **API Key GPUtw**.
 3. Referensi: <https://docs.gputw.ai/rest-api-quickstart>.
 
-Billing GPUtw mulai sejak deploy instance, termasuk waktu unduh image custom. Instance dihapus lewat `POST /api/instances/delete` di blok `finally`.
+Biaya GPUtw diambil dari billing ledger resmi `GET /api/instances/{id}/runs`: durasi tertagih = Σ `durationSec`, biaya = Σ `durationSec × hourlyRate / 3600`. Bila ledger tidak bisa diakses, aplikasi memakai estimasi lokal sejak box merespons. `startedAt`/`uptimeSec` pada `/status` adalah uptime container, bukan durasi billing. Instance dihapus lewat `POST /api/instances/delete` di blok `finally`.
 
 ### Estimasi biaya
 
 Ringkasan menampilkan:
 - **Durasi proses:** total waktu sejak mulai sampai box dihapus.
-- **Durasi tertagih:** dasar perhitungan biaya sesuai aturan provider.
-- **Estimasi biaya:** tarif per jam × durasi tertagih.
+- **Durasi tertagih:** untuk GPUtw mengikuti `durationSec` ledger `/runs` (ditandai `API`); provider lain dihitung lokal sesuai aturan billing.
+- **Biaya box:** untuk GPUtw mengikuti `Σ durationSec × hourlyRate / 3600` dari ledger (ditandai `API`); provider lain tarif × durasi tertagih.
 
-Angka pada aplikasi adalah estimasi. Tagihan sebenarnya tetap mengikuti dashboard provider.
+Untuk provider selain GPUtw, angka biaya adalah estimasi. Tagihan sebenarnya tetap mengikuti dashboard provider.
 
 ## Auto-stop
 
@@ -137,8 +137,9 @@ Catatan:
 - GPUtw RTX 5090 32 GB diuji dengan image `v1.0.8`; dua run berturut-turut konsisten menghasilkan 449/449 file sukses (968 halaman, 907 halaman bertabel) dengan durasi proses/tertagih 01:49/01:47 ($0.03) dan 01:47/01:45 ($0.03). Tarif live API GPUtw saat pengujian $0.875/jam (ditampilkan $0.88/jam).
 - GPUtw RTX PRO 6000 96 GB diuji dengan image `v1.0.8`; dua run menghasilkan 449/449 file sukses (968 halaman, 907 halaman bertabel) dengan durasi proses/tertagih 02:51/02:47 ($0.12) dan 02:00/01:56 ($0.08). Tarif API $2.52/jam.
 - Durasi proses mencakup unduh image/provisioning sampai box dihapus.
-- Durasi tertagih SaladCloud dihitung sejak container mulai (state Starting); RunPod dan GPUtw sejak pod/instance dibuat atau deploy (termasuk unduh image).
+- Durasi tertagih SaladCloud dihitung sejak container mulai (state Starting); RunPod sejak pod dibuat/di-request; GPUtw memakai `durationSec` dari ledger `/instances/{id}/runs` (compute dimeter selama RUNNING).
 - Tarif mengikuti harga live saat pengujian; tagihan aktual tetap mengikuti dashboard provider.
+- Angka “durasi tertagih” dan biaya GPUtw pada tabel benchmark di atas dihitung sebelum aplikasi memakai ledger `/runs`, sehingga kemungkinan overestimate dan perlu diukur ulang untuk angka final.
 
 ## Batasan
 

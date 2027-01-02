@@ -99,6 +99,9 @@ public class OcrMcpServiceTests : IDisposable
         public bool GpuAvailable { get; set; } = true;
         public double LivePrice { get; set; } = 0.37;
         public ProviderCredential? LastCredential { get; private set; }
+        public WorkspaceBilling? ActualBilling { get; set; }
+        public Task<WorkspaceBilling?> GetBillingAsync(ProviderCredential credential, string workspaceId, CancellationToken ct = default) =>
+            Task.FromResult(ActualBilling);
 
         public Task ValidateCredentialsAsync(ProviderCredential credential, CancellationToken ct = default) => Task.CompletedTask;
         public Task<IReadOnlyList<ComputePriceQuote>> GetLivePricingAsync(ProviderCredential credential, CancellationToken ct = default)
@@ -280,6 +283,7 @@ public class OcrMcpServiceTests : IDisposable
         Assert.Equal("2", provider.Specs[0].Environment["PIPELINE_POOL_SIZE"]);
         Assert.Equal("medium", provider.LastCredential?.Priority);
         Assert.True(summary.GetProperty("estimated_cost_usd").GetDouble() > 0);
+        Assert.Equal("calculated", summary.GetProperty("billing_source").GetString());
 
         var results = Parse(await service.ListResultsAsync(jobId));
         var file = results.GetProperty("files")[0];
@@ -316,6 +320,36 @@ public class OcrMcpServiceTests : IDisposable
         Assert.Equal("markdown/a.md", file.GetProperty("markdown_output").GetString());
         Assert.True(File.Exists(Path.Combine(_input, "ocr-output", "markdown", "a.md")));
         Assert.False(Directory.Exists(Path.Combine(_input, "ocr-output", "json")));
+    }
+
+    [Fact]
+    public async Task StartOcr_WithProviderBilling_ReportsProviderBillingSource()
+    {
+        AddFile("a.pdf", "%PDF-1.4\n<< /Type /Page >>\n");
+        var (service, provider, _, _) = CreateService();
+        provider.ActualBilling = new WorkspaceBilling
+        {
+            Runs = new[]
+            {
+                new WorkspaceBillingRun { Id = "run-1", DurationSeconds = 14, HourlyRate = 0.5, EndStatus = "TERMINATED" },
+            },
+        };
+
+        var start = Parse(await service.StartOcrAsync(new StartOcrArgs
+        {
+            InputDirectory = _input,
+            Format = "json",
+            Confirm = true,
+        }));
+        var jobId = start.GetProperty("job_id").GetString()!;
+        var status = await WaitForTerminalAsync(service, jobId);
+        Assert.Equal("succeeded", status.GetProperty("status").GetString());
+
+        var summary = Parse(await service.GetJobSummaryAsync(jobId));
+        Assert.Equal("provider", summary.GetProperty("billing_source").GetString());
+        Assert.Equal(14, summary.GetProperty("billing_duration_seconds").GetDouble(), 3);
+        Assert.Equal(0.5, summary.GetProperty("price_per_hour_usd").GetDouble(), 3);
+        Assert.Equal(14 * 0.5 / 3600.0, summary.GetProperty("estimated_cost_usd").GetDouble(), 6);
     }
 
     [Fact]
@@ -478,7 +512,7 @@ public class OcrMcpServiceTests : IDisposable
             new ComputeOption { Key = "sm120-5090", Title = "RTX 5090", Subtitle = "32 GB VRAM", VramGb = 32, PricePerHour = 0.875, FamilyKey = "sm_120", FamilyTitle = "Blackwell · sm_120", DefaultConcurrency = 12 },
             new ComputeOption { Key = "sm120-pro6000", Title = "RTX PRO 6000", Subtitle = "96 GB VRAM", VramGb = 96, PricePerHour = 2.52, FamilyKey = "sm_120", FamilyTitle = "Blackwell · sm_120", DefaultConcurrency = 12 },
         };
-        var gputw = new FakeProvider("gputw", "GPUtw", true, options);
+        var gputw = new FakeProvider("gputw", "GPUtw", false, options);
         var service = new OcrMcpService(
             store,
             new ICloudProvider[] { gputw },
@@ -495,7 +529,7 @@ public class OcrMcpServiceTests : IDisposable
         Assert.Equal("sm89-4090", providerNode.GetProperty("presets").GetProperty("standar").GetString());
         Assert.Equal("sm120-5090", providerNode.GetProperty("presets").GetProperty("cepat").GetString());
         Assert.True(providerNode.GetProperty("credentials_configured").GetBoolean());
-        Assert.True(providerNode.GetProperty("bills_from_request_start").GetBoolean());
+        Assert.False(providerNode.GetProperty("bills_from_request_start").GetBoolean());
         Assert.Equal("gt-secret-123", gputw.LastCredential?.ApiKey);
         var gpus = providerNode.GetProperty("gpus").EnumerateArray().ToList();
         Assert.Equal(3, gpus.Count);
@@ -518,7 +552,7 @@ public class OcrMcpServiceTests : IDisposable
             {
                 new ComputeOption { Key = "sm89-4090", Title = "RTX 4090", Subtitle = "24 GB VRAM", VramGb = 24, PricePerHour = 0.70, FamilyKey = "sm_89", FamilyTitle = "Ada · sm_89", DefaultConcurrency = 12 },
             };
-            var gputw = new FakeProvider("gputw", "GPUtw", true, options);
+            var gputw = new FakeProvider("gputw", "GPUtw", false, options);
             var service = new OcrMcpService(
                 store,
                 new ICloudProvider[] { gputw },
