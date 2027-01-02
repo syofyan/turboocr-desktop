@@ -19,18 +19,21 @@ Sejak rilis yang menyertakan MCP, setiap GitHub Release menyediakan binary siap 
 
 | Platform | Aset release |
 |---|---|
-| macOS Apple Silicon | `turboocr-mcp-osx-arm64.tar.gz` |
-| macOS Intel | `turboocr-mcp-osx-x64.tar.gz` |
-| Linux x64 | `turboocr-mcp-linux-x64.tar.gz` |
-| Windows x64 | `turboocr-mcp-win-x64.zip` |
+| macOS Apple Silicon | `turboocr-mcp-<versi>-osx-arm64.tar.gz` |
+| macOS Intel | `turboocr-mcp-<versi>-osx-x64.tar.gz` |
+| Linux x64 | `turboocr-mcp-<versi>-linux-x64.tar.gz` |
+| Windows x64 | `turboocr-mcp-<versi>-win-x64.zip` |
+
+Contoh: untuk versi `0.2.2`, aset macOS Apple Silicon bernama `turboocr-mcp-0.2.2-osx-arm64.tar.gz`.
 
 Ekstrak arsip (isi folder `turboocr-mcp/`), lalu arahkan `command` MCP client ke binary `TurboOcr.Mcp` (Windows: `TurboOcr.Mcp.exe`). Checksum tersedia di `SHA256SUMS.txt`.
 
 Contoh langkah di macOS/Linux:
 
 ```bash
+VERSI="0.2.2" # sesuaikan dengan tag rilis yang diunduh
 mkdir -p "$HOME/.local/bin/turboocr-mcp"
-tar -xzf turboocr-mcp-osx-arm64.tar.gz -C "$HOME/.local/bin/turboocr-mcp" --strip-components=1
+tar -xzf "turboocr-mcp-${VERSI}-osx-arm64.tar.gz" -C "$HOME/.local/bin/turboocr-mcp" --strip-components=1
 chmod +x "$HOME/.local/bin/turboocr-mcp/TurboOcr.Mcp"
 ```
 

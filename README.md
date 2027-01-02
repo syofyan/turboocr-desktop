@@ -16,7 +16,7 @@ Aplikasi desktop open source (MIT) untuk OCR batch dokumen PDF dan gambar menggu
 
 ## Unduh rilis
 
-Build siap pakai untuk macOS, Windows, dan Linux tersedia di halaman [Releases](https://github.com/syofyan/turboocr-desktop/releases). Setiap rilis memakai tag `vX.Y.Z` dan berisi arsip aplikasi Desktop *self-contained*, binary MCP `turboocr-mcp-<rid>` (single-file), serta file checksum `SHA256SUMS.txt`.
+Build siap pakai untuk macOS, Windows, dan Linux tersedia di halaman [Releases](https://github.com/syofyan/turboocr-desktop/releases). Setiap rilis memakai tag `vX.Y.Z` dan berisi arsip aplikasi Desktop *self-contained* `turboocr-desktop-<versi>-<rid>`, binary MCP `turboocr-mcp-<versi>-<rid>` (single-file), serta file checksum `SHA256SUMS.txt`.
 
 ## Fitur
 
@@ -177,7 +177,7 @@ Build release lokal:
 
 ```bash
 ./scripts/release.sh                       # RID mesin saat ini
-./scripts/release.sh --version 0.1.0       # versi eksplisit
+./scripts/release.sh --version 0.2.1       # versi eksplisit
 ./scripts/release.sh --all                 # linux-x64, win-x64, osx-arm64, osx-x64
 ./scripts/release.sh --clean               # bersihkan dist/ lebih dahulu
 ```

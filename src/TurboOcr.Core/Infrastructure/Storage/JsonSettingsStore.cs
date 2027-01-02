@@ -43,20 +43,9 @@ public sealed class JsonSettingsStore : ISettingsStore
 
     public void Save(AppSettings settings)
     {
-        var dir = Path.GetDirectoryName(FilePath);
-        if (!string.IsNullOrWhiteSpace(dir))
-            Directory.CreateDirectory(dir);
-        File.WriteAllText(FilePath, JsonSerializer.Serialize(settings, JsonOptions));
-        if (!OperatingSystem.IsWindows())
-        {
-            try
-            {
-                File.SetUnixFileMode(FilePath, UnixFileMode.UserRead | UnixFileMode.UserWrite);
-            }
-            catch
-            {
-                // Best effort di filesystem yang tidak mendukung chmod.
-            }
-        }
+        AtomicFile.WriteAllText(
+            FilePath,
+            JsonSerializer.Serialize(settings, JsonOptions),
+            restrictPermissions: true);
     }
 }

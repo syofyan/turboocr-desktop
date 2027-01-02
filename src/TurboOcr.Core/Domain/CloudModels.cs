@@ -64,13 +64,14 @@ public sealed class ProviderCredential
 public static class CountryCodeList
 {
     public const string Default = "US, CA, GB, DE, NL, FR, JP, SG, KR, AU";
+    static readonly char[] Separators = { ',', ';', ' ', '\t', '\r', '\n' };
 
     public static (IReadOnlyList<string> Codes, string? Error) Parse(string? raw)
     {
         if (string.IsNullOrWhiteSpace(raw)) return (Array.Empty<string>(), null);
         var codes = new List<string>();
         var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-        foreach (var token in raw.Split(new[] { ',', ';', ' ', '\t', '\r', '\n' }, StringSplitOptions.RemoveEmptyEntries))
+        foreach (var token in raw.Split(Separators, StringSplitOptions.RemoveEmptyEntries))
         {
             var code = token.Trim().ToUpperInvariant();
             if (code.Length != 2 || !char.IsAsciiLetter(code[0]) || !char.IsAsciiLetter(code[1]))

@@ -146,7 +146,7 @@ public sealed class OcrMcpService
     }
 
     readonly ISettingsStore _settingsStore;
-    readonly IReadOnlyList<ICloudProvider> _providers;
+    readonly ICloudProvider[] _providers;
     readonly IImageTagService _imageTagService;
     readonly OcrJobService _jobService;
     readonly JobStateStore _stateStore;
@@ -165,8 +165,8 @@ public sealed class OcrMcpService
         TimeSpan? readyTimeout = null)
     {
         _settingsStore = settingsStore;
-        _providers = providers.ToList();
-        if (_providers.Count == 0) throw new ArgumentException("Minimal satu provider diperlukan.", nameof(providers));
+        _providers = providers.ToArray();
+        if (_providers.Length == 0) throw new ArgumentException("Minimal satu provider diperlukan.", nameof(providers));
         _imageTagService = imageTagService;
         _jobService = jobService;
         _lockPath = AppDataPaths.JobLockFilePath(userDataRoot);
@@ -303,6 +303,9 @@ public sealed class OcrMcpService
         }
         return new ImageTagCatalog { Tags = ImageCatalog.FallbackTags, UsedFallback = true };
     }
+
+    static string LatestTagName(ImageTagCatalog catalog) =>
+        catalog.Tags.Count > 0 ? catalog.Tags[0].Name : ImageCatalog.FallbackTag;
 
     static async Task<Dictionary<string, ComputePriceQuote>> TryGetLiveQuotesAsync(
         ICloudProvider provider, ProviderCredential credential, CancellationToken ct, List<string>? warnings = null)
@@ -480,7 +483,7 @@ public sealed class OcrMcpService
         }
     }
 
-    public async Task<object> ScanInputAsync(string inputDirectory, bool includeSubfolders, CancellationToken ct = default)
+    public static async Task<object> ScanInputAsync(string inputDirectory, bool includeSubfolders, CancellationToken ct = default)
     {
         var input = ValidateInputDirectory(inputDirectory);
         var files = InputFileDiscovery.Discover(input, includeSubfolders);
@@ -569,7 +572,7 @@ public sealed class OcrMcpService
             ok = true,
             selected_provider = settings.ProviderKey,
             selected_gpu = settings.ComputeOptionKey,
-            latest_image_tag = catalog.Tags.FirstOrDefault()?.Name ?? ImageCatalog.FallbackTag,
+            latest_image_tag = LatestTagName(catalog),
             image_tag_fallback = catalog.UsedFallback,
             image_tags = catalog.Tags.Select(t => t.Name).ToList(),
             providers,
@@ -662,7 +665,7 @@ public sealed class OcrMcpService
 
         var catalog = await GetTagCatalogAsync(_imageTagService, ct).ConfigureAwait(false);
         var tagName = string.IsNullOrWhiteSpace(args.ImageTag)
-            ? (catalog.Tags.FirstOrDefault()?.Name ?? ImageCatalog.FallbackTag)
+            ? LatestTagName(catalog)
             : args.ImageTag.Trim();
         string imageRef;
         try { imageRef = ImageCatalog.BuildImageRef(tagName); }

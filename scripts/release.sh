@@ -22,6 +22,8 @@ ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "$ROOT"
 
 PROJECT="src/TurboOcr.Desktop/TurboOcr.Desktop.csproj"
+MCP_PROJECT="src/TurboOcr.Mcp/TurboOcr.Mcp.csproj"
+VERSION_FILE="$ROOT/Directory.Build.props"
 ASSETS="src/TurboOcr.Desktop/Assets"
 DIST="$ROOT/dist"
 ALL_RIDS=(linux-x64 win-x64 osx-arm64 osx-x64)
@@ -66,9 +68,9 @@ detect_version() {
     echo "${tag#v}"
     return
   fi
-  local csproj_version
-  csproj_version="$(sed -n 's:.*<Version>\(.*\)</Version>.*:\1:p' "$PROJECT" | head -1)"
-  echo "${csproj_version:-0.1.0}"
+  local props_version
+  props_version="$(sed -n 's:.*<Version>\(.*\)</Version>.*:\1:p' "$VERSION_FILE" | head -1)"
+  echo "${props_version:-0.0.0}"
 }
 
 require_cmd() {
@@ -145,7 +147,8 @@ trap cleanup EXIT
 PLIST_VERSION="${VERSION%%-*}"
 PLIST_VERSION="${PLIST_VERSION%%+*}"
 if ! [[ "$PLIST_VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
-  PLIST_VERSION="0.1.0"
+  echo "Versi plist tidak valid: '$PLIST_VERSION' (dari '$VERSION')" >&2
+  exit 2
 fi
 
 archive_zip() {
@@ -253,7 +256,7 @@ PLIST
   mcp_stage="$mcp_work/stage/turboocr-mcp"
   mkdir -p "$mcp_pub" "$mcp_stage"
 
-  dotnet publish "src/TurboOcr.Mcp/TurboOcr.Mcp.csproj" \
+  dotnet publish "$MCP_PROJECT" \
     -c Release -r "$rid" --self-contained true \
     -p:PublishSingleFile=true \
     -p:Version="$VERSION" \

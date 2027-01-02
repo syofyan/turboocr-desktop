@@ -33,11 +33,12 @@ public sealed class OcrTools
     }
 
     [McpServerTool, Description("Scan folder input untuk menghitung jumlah file, PDF vs gambar, estimasi total halaman, dan file >50 MB. Tidak membuat box dan tidak menimbulkan biaya.")]
+    [System.Diagnostics.CodeAnalysis.SuppressMessage("Performance", "CA1822:Mark members as static", Justification = "MCP tool methods stay instance-based for DI discovery.")]
     public Task<string> ScanInput(
         [Description("Path folder input (boleh relatif atau absolut).")] string inputDirectory,
         [Description("Sertakan subfolder di bawah input (default false).")] bool includeSubfolders = false,
         CancellationToken cancellationToken = default) =>
-        ExecuteAsync(() => _service.ScanInputAsync(inputDirectory, includeSubfolders, cancellationToken));
+        ExecuteAsync(() => OcrMcpService.ScanInputAsync(inputDirectory, includeSubfolders, cancellationToken));
 
     [McpServerTool, Description("Daftar provider GPU (SaladCloud/RunPod/GPUtw), GPU yang tersedia, harga live/estimasi, stok, dan tag image Docker terbaru. Tidak menampilkan API key.")]
     public Task<string> ListProvidersGpus(CancellationToken cancellationToken = default) =>

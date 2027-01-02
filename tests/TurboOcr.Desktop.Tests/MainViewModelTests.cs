@@ -97,7 +97,10 @@ public class MainViewModelTests : IDisposable
         public Task<CloudWorkspace?> GetWorkspaceAsync(ProviderCredential credential, string workspaceId, CancellationToken ct = default) =>
             Task.FromResult<CloudWorkspace?>(new CloudWorkspace
             {
-                Id = workspaceId, ProviderKey = Key, Status = WorkspaceStatus.Running, ProxyBaseUrl = "https://box.example",
+                Id = workspaceId,
+                ProviderKey = Key,
+                Status = WorkspaceStatus.Running,
+                ProxyBaseUrl = "https://box.example",
             });
         public Task StartWorkspaceAsync(ProviderCredential credential, string workspaceId, CancellationToken ct = default) => Task.CompletedTask;
         public Task StopWorkspaceAsync(ProviderCredential credential, string workspaceId, CancellationToken ct = default)

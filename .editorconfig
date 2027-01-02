@@ -1,0 +1,22 @@
+root = true
+
+[*]
+charset = utf-8
+end_of_line = lf
+insert_final_newline = true
+trim_trailing_whitespace = true
+indent_style = space
+indent_size = 4
+
+[*.{json,yml,yaml,md,csproj,props,targets}]
+indent_size = 2
+
+[tests/**/*.cs]
+# Test names use underscores as a readability convention; one-line test fixtures
+# intentionally use inline arrays and non-culture-sensitive assertions.
+dotnet_diagnostic.CA1707.severity = none
+dotnet_diagnostic.CA1861.severity = none
+dotnet_diagnostic.CA1310.severity = none
+dotnet_diagnostic.CA1816.severity = none
+dotnet_diagnostic.CA1305.severity = none
+dotnet_diagnostic.CA1068.severity = none

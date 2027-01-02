@@ -78,6 +78,24 @@ public class SettingsStoreTests : IDisposable
     }
 
     [Fact]
+    public void Save_Overwrite_ReplacesContentWithoutLeavingTempFiles()
+    {
+        var path = Path.Combine(_root, AppDataPaths.SettingsFileName);
+        var store = new JsonSettingsStore(path);
+
+        store.Save(new AppSettings { SaladApiKey = "first-key" });
+        store.Save(new AppSettings { SaladApiKey = "second-key" });
+
+        Assert.Equal("second-key", store.Load().SaladApiKey);
+        Assert.Equal(new[] { path }, Directory.GetFiles(_root));
+        if (!OperatingSystem.IsWindows())
+        {
+            var mode = File.GetUnixFileMode(path);
+            Assert.Equal(UnixFileMode.UserRead | UnixFileMode.UserWrite, mode);
+        }
+    }
+
+    [Fact]
     public void Load_MissingFile_ReturnsDefaults()
     {
         var store = new JsonSettingsStore(Path.Combine(_root, "missing.json"));

@@ -49,33 +49,32 @@ dotnet run --project src/TurboOcr.Mcp -c Release
 
 - Setiap perubahan perilaku harus punya test yang gagal dulu lalu lulus setelah perbaikan.
 - Test tidak boleh membutuhkan API key asli atau jaringan; gunakan fake HTTP/provider, `FakeOcrClient`, dan direktori temp.
-- Jalankan seluruh test sebelum membuka PR; build Release harus tanpa warning.
+- Jalankan seluruh test (Core, Desktop, MCP) sebelum membuka PR; build Release harus tanpa warning (warning diperlakukan sebagai error).
+- Cek format dengan `dotnet format TurboOcr.Desktop.sln --verify-no-changes --no-restore` (CI juga menjalankannya).
 - Cakup jalur lifecycle: sukses, gagal per file, gagal provisioning, auto-retry startup, timeout, cancel, cleanup retry.
 
 ## Alur perubahan dan Pull Request
 
 1. Sinkronkan `main`, lalu buat branch baru untuk setiap perubahan (`feat/...`, `fix/...`, `docs/...`, `chore/...`).
 2. Commit perubahan dan push branch.
-3. Buka Pull Request ke `main`; workflow `build.yml` menjalankan restore, build, dan test.
+3. Buka Pull Request ke `main`; workflow `build.yml` menjalankan restore, build, dan seluruh test di Ubuntu, Windows, dan macOS.
 4. Pastikan semua pemeriksaan lulus, lalu merge.
 5. Hapus branch setelah merge.
 
-CI (`build.yml`) tidak berjalan otomatis saat push ke `main`; CI berjalan pada Pull Request atau manual (`workflow_dispatch`).
+CI (`build.yml`) berjalan pada Pull Request, push ke `main`, `merge_group`, dan manual (`workflow_dispatch`).
 
 ## Rilis
 
 Rilis versi baru melalui **GitHub → Actions → Release → Run workflow**, lalu pilih `patch`, `minor`, atau `major`:
 
-- Workflow menaikkan `<Version>` di csproj Desktop, Core, dan MCP,
-- membuat commit `chore(release): vX.Y.Z`,
-- membuat dan push tag `vX.Y.Z`,
-- menjalankan test,
-- membangun artefak Desktop dan binary MCP (`turboocr-mcp-<rid>`) untuk `linux-x64`, `win-x64`, `osx-arm64`, `osx-x64`,
+- Workflow menghitung versi dari tag terakhir dan menjalankan seluruh test,
+- membangun artefak Desktop (`turboocr-desktop-<versi>-<rid>`) dan binary MCP (`turboocr-mcp-<versi>-<rid>`) untuk `linux-x64`, `win-x64`, `osx-arm64`, `osx-x64`,
+- setelah semua artefak berhasil dibuat, menaikkan `<Version>` di `Directory.Build.props`, membuat commit `chore(release): vX.Y.Z`, membuat dan push tag `vX.Y.Z`,
 - menerbitkan GitHub Release beserta catatan rilis dan `SHA256SUMS.txt`.
 
-Alternatif manual: push tag `v*` (mis. `v0.1.2`); workflow release tetap berjalan dengan urutan yang sama tanpa membuat commit versi otomatis.
+Alternatif manual: naikkan `<Version>` di `Directory.Build.props` ke versi yang sama, commit ke `main`, lalu push tag `v*` (mis. `v0.2.2`); workflow release tetap berjalan tanpa membuat commit versi otomatis. Versi di `Directory.Build.props` harus cocok dengan tag.
 
-Catatan: workflow rilis melakukan push commit versi langsung ke `main` menggunakan `GITHUB_TOKEN`. Jika `main` diberi branch protection yang mewajibkan PR untuk semua push, izinkan bypass untuk GitHub Actions atau sesuaikan alur rilis.
+Catatan: workflow rilis melakukan push commit versi langsung ke `main` menggunakan `GITHUB_TOKEN`. Jika `main` diberi branch protection/ruleset, izinkan bypass untuk GitHub Actions atau sesuaikan alur rilis.
 
 ## Hal yang tidak boleh di-commit
 

@@ -17,7 +17,11 @@ on:
           - major
 
 permissions:
-  contents: write
+  contents: read
+
+env:
+  DOTNET_NOLOGO: true
+  DOTNET_CLI_TELEMETRY_OPTOUT: true
 
 concurrency:
   group: release-${{ github.repository }}
@@ -27,11 +31,13 @@ jobs:
   meta:
     name: Tentukan versi
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     outputs:
       version: ${{ steps.v.outputs.version }}
       tag: ${{ steps.v.outputs.tag }}
+      sha: ${{ steps.v.outputs.sha }}
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: ${{ github.event_name == 'workflow_dispatch' && 'main' || github.ref }}
           fetch-depth: 0
@@ -41,6 +47,8 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
+          SHA="$(git rev-parse HEAD)"
+          FILE_VERSION="$(sed -n 's:.*<Version>\(.*\)</Version>.*:\1:p' Directory.Build.props | head -1)"
           if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
             BUMP="${{ inputs.bump }}"
             LATEST="$(git tag --list 'v*' --sort=-v:refname | grep -E '^v[0-9]+\.[0-9]+\.[0-9]+$' | head -1 || true)"
@@ -72,68 +80,32 @@ jobs:
               echo "Tag rilis tidak valid: $TAG" >&2
               exit 1
             fi
+            if [ "$FILE_VERSION" != "$VERSION" ]; then
+              echo "Versi Directory.Build.props ($FILE_VERSION) tidak cocok dengan tag ($VERSION)." >&2
+              exit 1
+            fi
           fi
+          echo "sha=$SHA" >> "$GITHUB_OUTPUT"
           echo "version=$VERSION" >> "$GITHUB_OUTPUT"
           echo "tag=$TAG" >> "$GITHUB_OUTPUT"
-          echo "Rilis: $TAG ($VERSION)"
-
-  prepare:
-    name: Bump versi dan tag
-    needs: meta
-    if: github.event_name == 'workflow_dispatch'
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v7
-        with:
-          ref: main
-          fetch-depth: 0
-
-      - name: Update csproj, commit, dan push tag
-        env:
-          VERSION: ${{ needs.meta.outputs.version }}
-          TAG: ${{ needs.meta.outputs.tag }}
-        shell: bash
-        run: |
-          set -euo pipefail
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          python3 - "$VERSION" <<'PY'
-          import re
-          import sys
-          from pathlib import Path
-          version = sys.argv[1]
-          paths = [
-              Path("src/TurboOcr.Desktop/TurboOcr.Desktop.csproj"),
-              Path("src/TurboOcr.Core/TurboOcr.Core.csproj"),
-              Path("src/TurboOcr.Mcp/TurboOcr.Mcp.csproj"),
-          ]
-          for path in paths:
-              text = path.read_text(encoding="utf-8")
-              updated, count = re.subn(r"<Version>[^<]*</Version>", f"<Version>{version}</Version>", text, count=1)
-              if count != 1:
-                  raise SystemExit(f"Tag <Version> tidak ditemukan di {path}")
-              path.write_text(updated, encoding="utf-8")
-          PY
-          git add src/TurboOcr.Desktop/TurboOcr.Desktop.csproj src/TurboOcr.Core/TurboOcr.Core.csproj src/TurboOcr.Mcp/TurboOcr.Mcp.csproj
-          git commit -m "chore(release): $TAG"
-          git tag -a "$TAG" -m "TurboOCR Desktop $TAG"
-          git push origin HEAD:main
-          git push origin "$TAG"
+          echo "Rilis: $TAG ($VERSION) @ $SHA"
 
   test:
     name: Build & test
-    needs: [meta, prepare]
-    if: ${{ always() && needs.meta.result == 'success' && (needs.prepare.result == 'success' || needs.prepare.result == 'skipped') }}
+    needs: [meta]
     runs-on: ubuntu-latest
+    timeout-minutes: 20
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          ref: ${{ needs.meta.outputs.tag }}
+          ref: ${{ needs.meta.outputs.sha }}
 
       - name: Setup .NET
-        uses: actions/setup-dotnet@v6
+        uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
         with:
-          dotnet-version: '10.0.x'
+          global-json-file: global.json
+          cache: true
+          cache-dependency-path: '**/*.csproj'
 
       - name: Restore
         run: dotnet restore TurboOcr.Desktop.sln
@@ -141,153 +113,121 @@ jobs:
       - name: Build
         run: dotnet build TurboOcr.Desktop.sln -c Release --no-restore
 
+      - name: Format check
+        run: dotnet format TurboOcr.Desktop.sln --verify-no-changes --no-restore --verbosity minimal
+
       - name: Test
-        run: dotnet test tests/TurboOcr.Desktop.Tests/TurboOcr.Desktop.Tests.csproj -c Release --no-build --nologo
+        run: >-
+          dotnet test TurboOcr.Desktop.sln
+          -c Release --no-build
+          --logger "console;verbosity=normal"
 
   publish:
     name: Publish ${{ matrix.rid }}
-    needs: [meta, prepare, test]
-    if: ${{ always() && needs.test.result == 'success' }}
+    needs: [meta, test]
+    if: needs.test.result == 'success'
     runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
     strategy:
       fail-fast: false
       matrix:
         include:
           - os: ubuntu-latest
             rid: linux-x64
-            archive: tar.gz
           - os: windows-latest
             rid: win-x64
-            archive: zip
           - os: macos-latest
             rid: osx-arm64
-            archive: tar.gz
           - os: macos-latest
             rid: osx-x64
-            archive: tar.gz
     env:
       VERSION: ${{ needs.meta.outputs.version }}
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          ref: ${{ needs.meta.outputs.tag }}
+          ref: ${{ needs.meta.outputs.sha }}
 
       - name: Setup .NET
-        uses: actions/setup-dotnet@v6
+        uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
         with:
-          dotnet-version: '10.0.x'
+          global-json-file: global.json
+          cache: true
+          cache-dependency-path: '**/*.csproj'
 
-      - name: Publish self-contained
+      - name: Build release archives
         shell: bash
-        run: |
-          set -euo pipefail
-          dotnet publish src/TurboOcr.Desktop/TurboOcr.Desktop.csproj \
-            -c Release -r "${{ matrix.rid }}" --self-contained true \
-            -p:PublishSingleFile=false \
-            -p:Version="$VERSION" \
-            -p:InformationalVersion="$VERSION" \
-            -o "publish/${{ matrix.rid }}"
-
-      - name: Archive
-        shell: bash
-        run: |
-          set -euo pipefail
-          mkdir -p dist
-          if [ "${{ matrix.archive }}" = "zip" ]; then
-            (cd publish && 7z a "../dist/turboocr-desktop-${{ matrix.rid }}.zip" "${{ matrix.rid }}")
-          elif [[ "${{ matrix.rid }}" == osx-* ]]; then
-            PLIST_VERSION="${VERSION%%-*}"
-            PLIST_VERSION="${PLIST_VERSION%%+*}"
-            if ! [[ "$PLIST_VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
-              PLIST_VERSION="0.1.0"
-            fi
-            APP="dist/TurboOCR Desktop.app"
-            mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources"
-            cp -R "publish/${{ matrix.rid }}/." "$APP/Contents/MacOS/"
-            cp src/TurboOcr.Desktop/Assets/app.icns "$APP/Contents/Resources/AppIcon.icns"
-            cat > "$APP/Contents/Info.plist" <<PLIST
-          <?xml version="1.0" encoding="UTF-8"?>
-          <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
-          <plist version="1.0">
-          <dict>
-            <key>CFBundleName</key><string>TurboOCR Desktop</string>
-            <key>CFBundleDisplayName</key><string>TurboOCR Desktop</string>
-            <key>CFBundleIdentifier</key><string>com.syofyan.turboocrdesktop</string>
-            <key>CFBundleVersion</key><string>${PLIST_VERSION}</string>
-            <key>CFBundleShortVersionString</key><string>${VERSION}</string>
-            <key>CFBundlePackageType</key><string>APPL</string>
-            <key>CFBundleExecutable</key><string>TurboOcr.Desktop</string>
-            <key>CFBundleIconFile</key><string>AppIcon</string>
-            <key>LSMinimumSystemVersion</key><string>11.0</string>
-            <key>NSHighResolutionCapable</key><true/>
-          </dict>
-          </plist>
-          PLIST
-            chmod +x "$APP/Contents/MacOS/TurboOcr.Desktop"
-            tar -C dist -czf "dist/turboocr-desktop-${{ matrix.rid }}.tar.gz" "TurboOCR Desktop.app"
-            rm -rf "$APP"
-          else
-            tar -C publish -czf "dist/turboocr-desktop-${{ matrix.rid }}.tar.gz" "${{ matrix.rid }}"
-          fi
-
-      - name: Publish MCP self-contained
-        shell: bash
-        run: |
-          set -euo pipefail
-          dotnet publish src/TurboOcr.Mcp/TurboOcr.Mcp.csproj \
-            -c Release -r "${{ matrix.rid }}" --self-contained true \
-            -p:PublishSingleFile=true \
-            -p:Version="$VERSION" \
-            -p:InformationalVersion="$VERSION" \
-            -o "publish/mcp-${{ matrix.rid }}"
-
-      - name: Archive MCP
-        shell: bash
-        run: |
-          set -euo pipefail
-          mkdir -p dist
-          STAGE="publish/mcp-stage/turboocr-mcp"
-          rm -rf "publish/mcp-stage"
-          mkdir -p "$STAGE"
-          cp -R "publish/mcp-${{ matrix.rid }}/." "$STAGE/"
-          rm -f "$STAGE"/*.pdb
-          chmod +x "$STAGE/TurboOcr.Mcp" 2>/dev/null || true
-          if [ "${{ matrix.archive }}" = "zip" ]; then
-            (cd publish/mcp-stage && 7z a "../../dist/turboocr-mcp-${{ matrix.rid }}.zip" turboocr-mcp)
-          else
-            tar -C publish/mcp-stage -czf "dist/turboocr-mcp-${{ matrix.rid }}.tar.gz" turboocr-mcp
-          fi
+        env:
+          RID: ${{ matrix.rid }}
+        run: bash scripts/release.sh --version "$VERSION" "$RID"
 
       - name: Upload build artifact
-        uses: actions/upload-artifact@v7
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: release-${{ matrix.rid }}
           path: |
-            dist/turboocr-desktop-${{ matrix.rid }}.*
-            dist/turboocr-mcp-${{ matrix.rid }}.*
+            dist/turboocr-desktop-${{ needs.meta.outputs.version }}-${{ matrix.rid }}.*
+            dist/turboocr-mcp-${{ needs.meta.outputs.version }}-${{ matrix.rid }}.*
           if-no-files-found: error
 
   release:
-    name: Create GitHub Release
+    name: Finalize release
     needs: [meta, publish]
-    if: ${{ always() && needs.publish.result == 'success' }}
+    if: needs.publish.result == 'success'
     runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: write
     steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ needs.meta.outputs.sha }}
+          fetch-depth: 0
+
       - name: Download build artifacts
-        uses: actions/download-artifact@v8
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           path: dist
           pattern: release-*
           merge-multiple: true
 
       - name: Generate checksums
+        shell: bash
         run: |
+          set -euo pipefail
           cd dist
           sha256sum * > SHA256SUMS.txt
           cat SHA256SUMS.txt
 
+      - name: Bump version, commit, and tag
+        if: github.event_name == 'workflow_dispatch'
+        shell: bash
+        env:
+          VERSION: ${{ needs.meta.outputs.version }}
+          TAG: ${{ needs.meta.outputs.tag }}
+        run: |
+          set -euo pipefail
+          python3 - "$VERSION" <<'PY'
+          import re
+          import sys
+          from pathlib import Path
+          version = sys.argv[1]
+          path = Path("Directory.Build.props")
+          text = path.read_text(encoding="utf-8")
+          updated, count = re.subn(r"<Version>[^<]*</Version>", f"<Version>{version}</Version>", text, count=1)
+          if count != 1:
+              raise SystemExit("Tag <Version> tidak ditemukan di Directory.Build.props")
+          path.write_text(updated, encoding="utf-8")
+          PY
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add Directory.Build.props
+          git commit -m "chore(release): $TAG"
+          git tag -a "$TAG" -m "TurboOCR Desktop $TAG"
+          git push origin HEAD:main
+          git push origin "$TAG"
+
       - name: Publish release
-        uses: softprops/action-gh-release@v3
+        uses: softprops/action-gh-release@4b16ca36ffa01f3b44351ceb81325d21f48602d5 # v3.1.1
         with:
           tag_name: ${{ needs.meta.outputs.tag }}
           name: ${{ needs.meta.outputs.tag }}
