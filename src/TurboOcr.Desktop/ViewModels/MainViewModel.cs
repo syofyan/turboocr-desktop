@@ -1173,10 +1173,13 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
         SummaryTablePagesText = $"{summary.TablePages}/{summary.TotalPages}";
         var outputDir = OutputDirectory.Trim();
         LastOutputDirectory = summary.Files.Count > 0 && Directory.Exists(outputDir) ? outputDir : "";
+        var fromProvider = summary.BillingSource == BillingSourceKind.Provider;
+        var billingDurationLabel = fromProvider ? "Durasi tertagih (API)" : "Durasi tertagih";
+        var costLabel = fromProvider ? "Biaya box (API)" : "Estimasi biaya box";
         SummaryDetailText =
             $"Durasi proses: {CostEstimator.FormatDuration(summary.Duration)} · " +
-            $"Durasi tertagih: {CostEstimator.FormatDuration(summary.BillingDuration)} · " +
-            $"Estimasi biaya box: {CostEstimator.FormatUsd(summary.EstimatedCostUsd)} " +
+            $"{billingDurationLabel}: {CostEstimator.FormatDuration(summary.BillingDuration)} · " +
+            $"{costLabel}: {CostEstimator.FormatUsd(summary.EstimatedCostUsd)} " +
             $"({summary.ComputeOptionTitle}, ${summary.PricePerHour.ToString("0.00", CultureInfo.InvariantCulture)}/jam)";
 
         if (!string.IsNullOrWhiteSpace(summary.CleanupWarning))

@@ -175,6 +175,7 @@ public sealed class OcrJobService
         var boxKey = "";
         DateTimeOffset? billingStart = null;
         var billedBeforeCurrent = TimeSpan.Zero;
+        var actualBillings = new List<WorkspaceBilling>();
         var billingEnd = _timeProvider.GetUtcNow();
         var startupAttempts = 0;
         ITurboOcrClient? client = null;
@@ -239,7 +240,10 @@ public sealed class OcrJobService
                         throw new OcrJobException($"Box berhenti saat startup setelah {startupAttempts} percobaan: {ex.Message}");
 
                     Report("Menghapus box gagal…");
-                    var failedCleanupWarning = await CleanupAsync(request.Provider, request.Credential, workspaceId).ConfigureAwait(false);
+                    var failedWorkspaceId = workspaceId;
+                    var failedCleanupWarning = await CleanupAsync(request.Provider, request.Credential, failedWorkspaceId).ConfigureAwait(false);
+                    var failedBilling = await TryGetBillingAsync(request.Provider, request.Credential, failedWorkspaceId).ConfigureAwait(false);
+                    if (failedBilling is not null) actualBillings.Add(failedBilling);
                     workspaceId = null; // sudah dicoba dihapus; jangan dihapus dua kali di finally
                     if (failedCleanupWarning != null)
                     {
@@ -323,6 +327,11 @@ public sealed class OcrJobService
                     try { request.OnWorkspaceReleased?.Invoke(); } catch { /* state callback best-effort */ }
                 }
             }
+            if (boxCreated && !string.IsNullOrWhiteSpace(workspaceId))
+            {
+                var finalBilling = await TryGetBillingAsync(request.Provider, request.Credential, workspaceId).ConfigureAwait(false);
+                if (finalBilling is not null) actualBillings.Add(finalBilling);
+            }
             billingEnd = _timeProvider.GetUtcNow();
         }
 
@@ -330,7 +339,26 @@ public sealed class OcrJobService
         var currentBilling = billingStart.HasValue && billingEnd > billingStart.Value
             ? billingEnd - billingStart.Value
             : TimeSpan.Zero;
-        var billingDuration = billedBeforeCurrent + currentBilling;
+        var calculatedBillingDuration = billedBeforeCurrent + currentBilling;
+
+        WorkspaceBilling? actualBilling = null;
+        if (actualBillings.Count > 0)
+        {
+            actualBilling = new WorkspaceBilling
+            {
+                Runs = actualBillings.SelectMany(b => b.Runs).ToList(),
+            };
+        }
+
+        var billingDuration = actualBilling?.TotalDuration ?? calculatedBillingDuration;
+        var pricePerHour = request.ComputeOption.PricePerHour;
+        var estimatedCostUsd = CostEstimator.EstimateUsd(pricePerHour, billingDuration);
+        if (actualBilling is not null)
+        {
+            if (actualBilling.EffectiveHourlyRate > 0)
+                pricePerHour = actualBilling.EffectiveHourlyRate;
+            estimatedCostUsd = actualBilling.TotalCostUsd;
+        }
 
         return new OcrJobSummary
         {
@@ -344,10 +372,11 @@ public sealed class OcrJobService
             ZeroTableFiles = finalFiles.Count(f => f.Success && f.TablePages == 0),
             Duration = TotalElapsed(),
             BillingDuration = billingDuration,
-            EstimatedCostUsd = CostEstimator.EstimateUsd(request.ComputeOption.PricePerHour, billingDuration),
+            EstimatedCostUsd = estimatedCostUsd,
+            BillingSource = actualBilling is not null ? BillingSourceKind.Provider : BillingSourceKind.Calculated,
             ProviderKey = request.Provider.Key,
             ComputeOptionTitle = request.ComputeOption.Title,
-            PricePerHour = request.ComputeOption.PricePerHour,
+            PricePerHour = pricePerHour,
             Cancelled = cancelled,
             BoxCreated = boxCreated,
             StartupAttempts = startupAttempts,
@@ -560,6 +589,19 @@ public sealed class OcrJobService
                 }
             }
             await _delay(request.PollInterval, ct).ConfigureAwait(false);
+        }
+    }
+
+    static async Task<WorkspaceBilling?> TryGetBillingAsync(ICloudProvider provider, ProviderCredential credential, string workspaceId)
+    {
+        try
+        {
+            using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(10));
+            return await provider.GetBillingAsync(credential, workspaceId, cts.Token).ConfigureAwait(false);
+        }
+        catch
+        {
+            return null;
         }
     }
 

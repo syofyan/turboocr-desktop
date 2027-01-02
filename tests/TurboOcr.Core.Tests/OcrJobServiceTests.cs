@@ -167,6 +167,15 @@ public class OcrJobServiceTests : IDisposable
             ContainerStartCalls++;
             return Task.FromResult(ContainerStartedAtUtc);
         }
+
+        public WorkspaceBilling? ActualBilling { get; set; }
+        public Func<string, WorkspaceBilling?>? BillingHandler { get; set; }
+        public List<string> BillingRequested { get; } = new();
+        public Task<WorkspaceBilling?> GetBillingAsync(ProviderCredential credential, string workspaceId, CancellationToken ct = default)
+        {
+            BillingRequested.Add(workspaceId);
+            return Task.FromResult(BillingHandler?.Invoke(workspaceId) ?? ActualBilling);
+        }
         public Func<int, bool?>? ActiveInstanceHandler { get; set; }
         public Exception? ActiveInstanceException { get; set; }
         public bool? ActiveInstanceResult { get; set; } = true;
@@ -525,6 +534,7 @@ public class OcrJobServiceTests : IDisposable
         Assert.Null(summary.FatalError);
         Assert.Equal(1, provider.ContainerStartCalls);
         Assert.Equal(TimeSpan.FromMinutes(3), summary.BillingDuration);
+        Assert.Equal(BillingSourceKind.Calculated, summary.BillingSource);
         Assert.Equal(
             CostEstimator.EstimateUsd(provider.ComputeOptions[0].PricePerHour, summary.BillingDuration),
             summary.EstimatedCostUsd, 9);
@@ -548,6 +558,81 @@ public class OcrJobServiceTests : IDisposable
 
         Assert.Equal(0, provider.ContainerStartCalls);
         Assert.Equal(TimeSpan.FromMinutes(2), summary.BillingDuration);
+        Assert.Equal(BillingSourceKind.Calculated, summary.BillingSource);
+    }
+
+    [Fact]
+    public async Task Run_ProviderBillingLedger_OverridesLocalDurationRateAndCost()
+    {
+        AddPdf("a.pdf");
+        var time = new ManualTimeProvider(new DateTimeOffset(2027, 1, 2, 0, 0, 0, TimeSpan.Zero));
+        var provider = new FakeProvider
+        {
+            BillsFromRequestStart = true,
+            CreatedAtUtc = time.GetUtcNow().AddMinutes(-5),
+            ActualBilling = new WorkspaceBilling
+            {
+                Runs = new[]
+                {
+                    new WorkspaceBillingRun
+                    {
+                        Id = "run-1",
+                        StartedAtUtc = time.GetUtcNow().AddSeconds(20),
+                        EndedAtUtc = time.GetUtcNow().AddSeconds(34),
+                        EndStatus = "TERMINATED",
+                        HourlyRate = 0.5,
+                        DurationSeconds = 14,
+                        Active = false,
+                    },
+                },
+            },
+        };
+        var service = new OcrJobService(new FakeFactory(), (_, _) => Task.CompletedTask, timeProvider: time);
+
+        var summary = await service.RunAsync(BaseRequest(provider));
+
+        Assert.Equal(BillingSourceKind.Provider, summary.BillingSource);
+        Assert.Equal(TimeSpan.FromSeconds(14), summary.BillingDuration);
+        Assert.Equal(0.5, summary.PricePerHour, 9);
+        Assert.Equal(14 * 0.5 / 3600.0, summary.EstimatedCostUsd, 9);
+        Assert.Equal(new[] { "box-1" }, provider.BillingRequested);
+    }
+
+    [Fact]
+    public async Task Run_StartupRetry_CombinesProviderBillingFromAllBoxes()
+    {
+        AddPdf("a.pdf");
+        var provider = new FakeProvider
+        {
+            BillingHandler = workspaceId => new WorkspaceBilling
+            {
+                Runs = new[]
+                {
+                    new WorkspaceBillingRun
+                    {
+                        Id = "run-" + workspaceId,
+                        HourlyRate = 0.5,
+                        DurationSeconds = workspaceId == "box-1" ? 3 : 11,
+                    },
+                },
+            },
+        };
+        provider.ActiveInstanceHandler = createCalls => createCalls != 1;
+        var factory = new FakeFactory();
+        factory.Client.ReadyHandler = _ => Task.FromResult(provider.CreateCalls >= 2);
+        var service = new OcrJobService(factory, (_, _) => Task.CompletedTask);
+
+        var summary = await service.RunAsync(BaseRequest(provider,
+            maxStartupAttempts: 3,
+            startupRetryDelay: TimeSpan.Zero,
+            startupInstanceGrace: TimeSpan.Zero,
+            startupInstanceCheckInterval: TimeSpan.FromMilliseconds(1)));
+
+        Assert.Equal(BillingSourceKind.Provider, summary.BillingSource);
+        Assert.Equal(TimeSpan.FromSeconds(14), summary.BillingDuration);
+        Assert.Equal(0.5, summary.PricePerHour, 9);
+        Assert.Equal(14 * 0.5 / 3600.0, summary.EstimatedCostUsd, 9);
+        Assert.Equal(new[] { "box-1", "box-2" }, provider.BillingRequested);
     }
 
     [Fact]

@@ -105,6 +105,42 @@ public sealed class CloudWorkspace
     public DateTimeOffset? CreatedAtUtc { get; init; }
 }
 
+/// <summary>One billed run/session of a workspace from the provider billing ledger (e.g. GPUtw /instances/{id}/runs).</summary>
+public sealed class WorkspaceBillingRun
+{
+    public string Id { get; init; } = "";
+    public DateTimeOffset? StartedAtUtc { get; init; }
+    public DateTimeOffset? EndedAtUtc { get; init; }
+    public string EndStatus { get; init; } = "";
+    public double HourlyRate { get; init; }
+    public int DurationSeconds { get; init; }
+    public double ExtraPortFee { get; init; }
+    public bool Active { get; init; }
+}
+
+/// <summary>Actual billed runs for a workspace. Cost follows provider docs: sum(durationSec * hourlyRate / 3600).</summary>
+public sealed class WorkspaceBilling
+{
+    public IReadOnlyList<WorkspaceBillingRun> Runs { get; init; } = Array.Empty<WorkspaceBillingRun>();
+
+    public TimeSpan TotalDuration =>
+        TimeSpan.FromSeconds(Runs.Sum(r => Math.Max(0, r.DurationSeconds)));
+
+    public double TotalCostUsd =>
+        Runs.Sum(r => Math.Max(0, r.DurationSeconds) * Math.Max(0, r.HourlyRate) / 3600.0);
+
+    public double EffectiveHourlyRate
+    {
+        get
+        {
+            var duration = TotalDuration;
+            if (duration > TimeSpan.Zero)
+                return TotalCostUsd / duration.TotalHours;
+            return Runs.FirstOrDefault(r => r.HourlyRate > 0)?.HourlyRate ?? 0;
+        }
+    }
+}
+
 public sealed class CloudProviderException : Exception
 {
     public int StatusCode { get; }

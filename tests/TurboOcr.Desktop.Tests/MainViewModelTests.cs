@@ -58,6 +58,9 @@ public class MainViewModelTests : IDisposable
         public IReadOnlyList<ComputeOption> ComputeOptions { get; }
         public int CreateCalls { get; private set; }
         public int ValidateCalls { get; private set; }
+        public WorkspaceBilling? ActualBilling { get; set; }
+        public Task<WorkspaceBilling?> GetBillingAsync(ProviderCredential credential, string workspaceId, CancellationToken ct = default) =>
+            Task.FromResult(ActualBilling);
         public Exception? ValidateException { get; set; }
         public int PricingCalls { get; private set; }
         public IReadOnlyList<ComputePriceQuote> PricingQuotes { get; set; } = Array.Empty<ComputePriceQuote>();
@@ -873,6 +876,28 @@ public class MainViewModelTests : IDisposable
         await startTask;
 
         Assert.All(vm.GpuFamilies.SelectMany(f => f.Options), o => Assert.True(o.CanSelect));
+    }
+
+    [Fact]
+    public async Task StartCommand_WithProviderBilling_ShowsActualBillingSourceAndCost()
+    {
+        AddPdf();
+        var (vm, salad, _, _, _, _, _) = CreateVm();
+        salad.ActualBilling = new WorkspaceBilling
+        {
+            Runs = new[]
+            {
+                new WorkspaceBillingRun { DurationSeconds = 14, HourlyRate = 0.5, EndStatus = "TERMINATED" },
+            },
+        };
+        FillValidSalad(vm, _input, _output);
+
+        await vm.StartOcrCommand.ExecuteAsync(null);
+
+        Assert.False(vm.HasError);
+        Assert.Contains("Durasi tertagih (API): 00:14", vm.SummaryDetailText);
+        Assert.Contains("Biaya box (API): $0.0019", vm.SummaryDetailText);
+        Assert.Contains("$0.50/jam", vm.SummaryDetailText);
     }
 
     [Fact]

@@ -63,6 +63,12 @@ public sealed record JobProgress(
     string Phase,
     string? CurrentFile = null);
 
+public enum BillingSourceKind
+{
+    Calculated,
+    Provider,
+}
+
 public sealed class OcrJobSummary
 {
     public IReadOnlyList<OcrFileResult> Files { get; init; } = Array.Empty<OcrFileResult>();
@@ -76,6 +82,7 @@ public sealed class OcrJobSummary
     public TimeSpan Duration { get; init; }
     public TimeSpan BillingDuration { get; init; }
     public double EstimatedCostUsd { get; init; }
+    public BillingSourceKind BillingSource { get; init; } = BillingSourceKind.Calculated;
     public string ProviderKey { get; init; } = "";
     public string ComputeOptionTitle { get; init; } = "";
     public double PricePerHour { get; init; }

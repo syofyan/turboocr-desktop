@@ -92,7 +92,7 @@ public class GpuTwProviderTests
 
         Assert.Equal("gputw", provider.Key);
         Assert.Equal("GPUtw", provider.DisplayName);
-        Assert.True(provider.BillsFromRequestStart);
+        Assert.False(provider.BillsFromRequestStart);
         Assert.Equal(
             new[]
             {
@@ -106,6 +106,54 @@ public class GpuTwProviderTests
         Assert.Equal("5050", env["TURBOOCR_BACKEND_PORT"]);
         Assert.Empty(provider.BuildProxyHeaders(Cred()));
         Assert.Null(await provider.GetContainerStartedAtUtcAsync(Cred(), "inst-123"));
+    }
+
+    [Fact]
+    public async Task GetBillingAsync_ParsesRunsAndSumsDurationAndCost()
+    {
+        const string runsJson = """
+        {
+          "success": true,
+          "data": [
+            {
+              "id": "run-2", "startedAt": "2027-01-02T03:35:21.097Z", "endedAt": "2027-01-02T03:35:35.906Z",
+              "endStatus": "TERMINATED", "hourlyRate": 0.875, "extraPortFee": 0, "durationSec": 14, "active": false
+            },
+            {
+              "id": "run-1", "startedAt": "2027-01-02T03:30:00.000Z", "endedAt": "2027-01-02T03:30:06.000Z",
+              "endStatus": "STOPPED", "hourlyRate": 0.5, "extraPortFee": 0.01, "durationSec": 6, "active": false
+            }
+          ]
+        }
+        """;
+        var http = new FakeHttp((req, _) =>
+            req.RequestUri!.AbsolutePath == "/api/instances/inst-123/runs"
+                ? FakeHttp.Json(runsJson)
+                : new HttpResponseMessage(HttpStatusCode.NotFound));
+        var provider = new GpuTwProvider(new HttpClient(http), Base);
+
+        var billing = await provider.GetBillingAsync(Cred(), "inst-123");
+
+        Assert.NotNull(billing);
+        Assert.Equal($"{Base}/instances/inst-123/runs?limit=200", http.Requests[0].RequestUri!.ToString());
+        Assert.Equal(2, billing!.Runs.Count);
+        Assert.Equal("run-2", billing.Runs[0].Id);
+        Assert.Equal("TERMINATED", billing.Runs[0].EndStatus);
+        Assert.False(billing.Runs[0].Active);
+        Assert.Equal(0.01, billing.Runs[1].ExtraPortFee, 9);
+        Assert.Equal(TimeSpan.FromSeconds(20), billing.TotalDuration);
+        var expectedCost = (14 * 0.875 + 6 * 0.5) / 3600.0;
+        Assert.Equal(expectedCost, billing.TotalCostUsd, 9);
+        Assert.Equal(expectedCost / (20 / 3600.0), billing.EffectiveHourlyRate, 9);
+    }
+
+    [Fact]
+    public async Task GetBillingAsync_NotFound_ReturnsNull()
+    {
+        var http = new FakeHttp((_, _) => new HttpResponseMessage(HttpStatusCode.NotFound));
+        var provider = new GpuTwProvider(new HttpClient(http), Base);
+
+        Assert.Null(await provider.GetBillingAsync(Cred(), "missing"));
     }
 
     [Fact]
