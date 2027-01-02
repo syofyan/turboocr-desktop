@@ -359,8 +359,11 @@ public class GpuTwProviderTests
         var provider = new GpuTwProvider(new HttpClient(http), Base);
         var spec = new WorkspaceSpec
         {
-            Name = "x", Image = "kapteng/dtractor-turboocr:latest",
-            ComputeOptionKey = "sm120-pro6000", Environment = new(), ExposedPort = 8090,
+            Name = "x",
+            Image = "kapteng/dtractor-turboocr:latest",
+            ComputeOptionKey = "sm120-pro6000",
+            Environment = new(),
+            ExposedPort = 8090,
         };
 
         var ex = await Assert.ThrowsAsync<CloudProviderException>(() => provider.CreateWorkspaceAsync(Cred(), spec));

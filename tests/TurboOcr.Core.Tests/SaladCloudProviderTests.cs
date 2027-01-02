@@ -479,8 +479,11 @@ public class SaladCloudProviderTests
         var provider = new SaladCloudProvider(new HttpClient(http), Base, (_, _) => Task.CompletedTask);
         var spec = new WorkspaceSpec
         {
-            Name = "x", Image = "img", ComputeOptionKey = "unknown-gpu",
-            Environment = new(), ExposedPort = 8090,
+            Name = "x",
+            Image = "img",
+            ComputeOptionKey = "unknown-gpu",
+            Environment = new(),
+            ExposedPort = 8090,
         };
 
         await Assert.ThrowsAsync<CloudProviderException>(() => provider.CreateWorkspaceAsync(Cred(), spec));

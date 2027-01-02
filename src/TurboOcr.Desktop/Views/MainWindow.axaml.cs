@@ -21,6 +21,13 @@ public partial class MainWindow : Window
         InputDropZone.AddHandler(DragDrop.DropEvent, OnInputDrop);
     }
 
+    protected override void OnClosed(EventArgs e)
+    {
+        if (DataContext is IDisposable disposable)
+            disposable.Dispose();
+        base.OnClosed(e);
+    }
+
     void OnInputDragOver(object? sender, DragEventArgs e)
     {
         if (DataContext is MainViewModel vm && vm.IsRunning)

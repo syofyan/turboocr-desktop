@@ -148,7 +148,7 @@ public sealed class GpuFamilyGroup
     public IBrush BadgeForeground => IsSm120 ? UiPalette.Indigo : UiPalette.Teal;
 }
 
-public sealed partial class MainViewModel : ObservableObject
+public sealed partial class MainViewModel : ObservableObject, IDisposable
 {
     readonly ISettingsStore _settingsStore;
     readonly IImageTagService _imageTagService;
@@ -1275,5 +1275,19 @@ public sealed partial class MainViewModel : ObservableObject
         catch { /* already disposed */ }
         var completed = await Task.WhenAny(job, Task.Delay(timeout)).ConfigureAwait(false) == job;
         return completed;
+    }
+
+    public void Dispose()
+    {
+        try { _cts?.Cancel(); }
+        catch { /* already disposed */ }
+        try { _tickerCts?.Cancel(); }
+        catch { /* already disposed */ }
+        _cts?.Dispose();
+        _cts = null;
+        _tickerCts?.Dispose();
+        _tickerCts = null;
+        _jobLock?.Dispose();
+        _jobLock = null;
     }
 }

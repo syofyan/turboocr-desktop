@@ -77,7 +77,7 @@ public sealed class OcrJobService
 
     static void ValidateRequest(OcrJobRequest request)
     {
-        if (request is null) throw new ArgumentNullException(nameof(request));
+        ArgumentNullException.ThrowIfNull(request);
         if (request.Provider is null) throw new ArgumentException("Provider belum dipilih.", nameof(request));
         if (request.ComputeOption is null) throw new ArgumentException("GPU belum dipilih.", nameof(request));
         if (string.IsNullOrWhiteSpace(request.ImageRef)) throw new ArgumentException("Image TurboOCR belum dipilih.", nameof(request));
@@ -353,7 +353,7 @@ public sealed class OcrJobService
         };
     }
 
-    async Task<OcrFileResult> ProcessOneAsync(
+    static async Task<OcrFileResult> ProcessOneAsync(
         ITurboOcrClient client,
         OcrOutputLayout layout,
         OcrJobRequest request,

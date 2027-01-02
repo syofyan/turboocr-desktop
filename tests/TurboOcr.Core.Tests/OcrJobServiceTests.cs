@@ -592,10 +592,17 @@ public class OcrJobServiceTests : IDisposable
             startupInstanceCheckInterval: TimeSpan.FromMilliseconds(1));
         var fast = new OcrJobRequest
         {
-            Provider = request.Provider, Credential = request.Credential, ComputeOption = request.ComputeOption,
-            ImageRef = request.ImageRef, InputDirectory = request.InputDirectory, OutputDirectory = request.OutputDirectory,
-            Format = request.Format, Dpi = request.Dpi, Concurrency = request.Concurrency,
-            ReadyTimeout = TimeSpan.FromSeconds(10), PollInterval = TimeSpan.FromMilliseconds(5),
+            Provider = request.Provider,
+            Credential = request.Credential,
+            ComputeOption = request.ComputeOption,
+            ImageRef = request.ImageRef,
+            InputDirectory = request.InputDirectory,
+            OutputDirectory = request.OutputDirectory,
+            Format = request.Format,
+            Dpi = request.Dpi,
+            Concurrency = request.Concurrency,
+            ReadyTimeout = TimeSpan.FromSeconds(10),
+            PollInterval = TimeSpan.FromMilliseconds(5),
             MaxStartupAttempts = request.MaxStartupAttempts,
             StartupRetryDelay = request.StartupRetryDelay,
             StartupInstanceGrace = request.StartupInstanceGrace,
@@ -649,10 +656,17 @@ public class OcrJobServiceTests : IDisposable
             startupInstanceCheckInterval: TimeSpan.FromMilliseconds(1));
         var fast = new OcrJobRequest
         {
-            Provider = request.Provider, Credential = request.Credential, ComputeOption = request.ComputeOption,
-            ImageRef = request.ImageRef, InputDirectory = request.InputDirectory, OutputDirectory = request.OutputDirectory,
-            Format = request.Format, Dpi = request.Dpi, Concurrency = request.Concurrency,
-            ReadyTimeout = TimeSpan.FromMilliseconds(30), PollInterval = TimeSpan.FromMilliseconds(5),
+            Provider = request.Provider,
+            Credential = request.Credential,
+            ComputeOption = request.ComputeOption,
+            ImageRef = request.ImageRef,
+            InputDirectory = request.InputDirectory,
+            OutputDirectory = request.OutputDirectory,
+            Format = request.Format,
+            Dpi = request.Dpi,
+            Concurrency = request.Concurrency,
+            ReadyTimeout = TimeSpan.FromMilliseconds(30),
+            PollInterval = TimeSpan.FromMilliseconds(5),
             MaxStartupAttempts = request.MaxStartupAttempts,
             StartupRetryDelay = request.StartupRetryDelay,
             StartupInstanceGrace = request.StartupInstanceGrace,
@@ -731,10 +745,17 @@ public class OcrJobServiceTests : IDisposable
         var request = BaseRequest(provider);
         var fast = new OcrJobRequest
         {
-            Provider = request.Provider, Credential = request.Credential, ComputeOption = request.ComputeOption,
-            ImageRef = request.ImageRef, InputDirectory = request.InputDirectory, OutputDirectory = request.OutputDirectory,
-            Format = request.Format, Dpi = request.Dpi, Concurrency = request.Concurrency,
-            ReadyTimeout = TimeSpan.FromMilliseconds(30), PollInterval = TimeSpan.FromMilliseconds(5),
+            Provider = request.Provider,
+            Credential = request.Credential,
+            ComputeOption = request.ComputeOption,
+            ImageRef = request.ImageRef,
+            InputDirectory = request.InputDirectory,
+            OutputDirectory = request.OutputDirectory,
+            Format = request.Format,
+            Dpi = request.Dpi,
+            Concurrency = request.Concurrency,
+            ReadyTimeout = TimeSpan.FromMilliseconds(30),
+            PollInterval = TimeSpan.FromMilliseconds(5),
         };
         var service = new OcrJobService(factory, (span, ct) => Task.Delay(span, ct));
 
@@ -918,13 +939,23 @@ public class OcrJobServiceTests : IDisposable
         var req = BaseRequest(provider);
         var badDpi = new OcrJobRequest
         {
-            Provider = req.Provider, Credential = req.Credential, ComputeOption = req.ComputeOption, ImageRef = req.ImageRef,
-            InputDirectory = req.InputDirectory, OutputDirectory = req.OutputDirectory, Dpi = 10,
+            Provider = req.Provider,
+            Credential = req.Credential,
+            ComputeOption = req.ComputeOption,
+            ImageRef = req.ImageRef,
+            InputDirectory = req.InputDirectory,
+            OutputDirectory = req.OutputDirectory,
+            Dpi = 10,
         };
         var badConcurrency = new OcrJobRequest
         {
-            Provider = req.Provider, Credential = req.Credential, ComputeOption = req.ComputeOption, ImageRef = req.ImageRef,
-            InputDirectory = req.InputDirectory, OutputDirectory = req.OutputDirectory, Concurrency = 32,
+            Provider = req.Provider,
+            Credential = req.Credential,
+            ComputeOption = req.ComputeOption,
+            ImageRef = req.ImageRef,
+            InputDirectory = req.InputDirectory,
+            OutputDirectory = req.OutputDirectory,
+            Concurrency = 32,
         };
 
         await Assert.ThrowsAsync<ArgumentOutOfRangeException>(() => service.RunAsync(badDpi));

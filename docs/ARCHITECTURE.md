@@ -68,7 +68,7 @@ Settings disimpan saat pindah halaman, mulai OCR, dan saat aplikasi ditutup. Saa
 
 ## Settings & keamanan
 
-- Settings lokal JSON camelCase di `AppDataPaths.SettingsFilePath()`; `JsonSettingsStore.Save` men-set mode `0600` di Unix.
+- Settings lokal JSON camelCase di `AppDataPaths.SettingsFilePath()`; `JsonSettingsStore.Save` menulis secara atomik lewat file sementara di folder yang sama (mode `0600` sejak dibuat di Unix) lalu rename.
 - API key provider hanya disimpan di file lokal; tidak ada logging header/nilai secret.
 - Box API key tidak pernah disimpan ke settings; hanya di memori selama run.
 - PDF diunggah hanya ke provider yang dipilih; tidak ada telemetry.

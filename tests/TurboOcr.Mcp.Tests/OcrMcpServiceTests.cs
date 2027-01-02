@@ -116,8 +116,13 @@ public class OcrMcpServiceTests : IDisposable
             Specs.Add(spec);
             return Task.FromResult(new CloudWorkspace
             {
-                Id = "box-1", Name = spec.Name, ProviderKey = Key, Status = WorkspaceStatus.Running,
-                ProxyBaseUrl = "https://box.example", Image = spec.Image, ComputeOptionKey = spec.ComputeOptionKey,
+                Id = "box-1",
+                Name = spec.Name,
+                ProviderKey = Key,
+                Status = WorkspaceStatus.Running,
+                ProxyBaseUrl = "https://box.example",
+                Image = spec.Image,
+                ComputeOptionKey = spec.ComputeOptionKey,
             });
         }
         public Task<CloudWorkspace?> GetWorkspaceAsync(ProviderCredential credential, string workspaceId, CancellationToken ct = default) =>
@@ -205,7 +210,7 @@ public class OcrMcpServiceTests : IDisposable
         using (var fs = File.OpenWrite(oversized)) fs.SetLength(InputFileDiscovery.MaxFileBytes + 1);
         var (service, _, _, _) = CreateService();
 
-        var result = Parse(await service.ScanInputAsync(_input, includeSubfolders: true));
+        var result = Parse(await OcrMcpService.ScanInputAsync(_input, includeSubfolders: true));
 
         Assert.True(result.GetProperty("ok").GetBoolean());
         Assert.Equal(4, result.GetProperty("total_files").GetInt32());
@@ -319,7 +324,9 @@ public class OcrMcpServiceTests : IDisposable
 
         var start = Parse(await service.StartOcrAsync(new StartOcrArgs
         {
-            InputDirectory = _input, Format = "json", Confirm = true,
+            InputDirectory = _input,
+            Format = "json",
+            Confirm = true,
         }));
         var jobId = start.GetProperty("job_id").GetString()!;
 
@@ -329,7 +336,9 @@ public class OcrMcpServiceTests : IDisposable
 
         var busy = await Assert.ThrowsAsync<McpToolException>(() => service.StartOcrAsync(new StartOcrArgs
         {
-            InputDirectory = _input, Format = "json", Confirm = true,
+            InputDirectory = _input,
+            Format = "json",
+            Confirm = true,
         }));
         Assert.Equal("job_busy", busy.Code);
 

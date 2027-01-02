@@ -1,4 +1,5 @@
 using System.Text.Json;
+using TurboOcr.Core.Infrastructure.Storage;
 
 namespace TurboOcr.Mcp;
 
@@ -57,14 +58,10 @@ public sealed class JobStateStore
     {
         try
         {
-            var dir = Path.GetDirectoryName(FilePath);
-            if (!string.IsNullOrWhiteSpace(dir)) Directory.CreateDirectory(dir);
-            File.WriteAllText(FilePath, JsonSerializer.Serialize(record, JsonOptions));
-            if (!OperatingSystem.IsWindows())
-            {
-                try { File.SetUnixFileMode(FilePath, UnixFileMode.UserRead | UnixFileMode.UserWrite); }
-                catch { /* best effort */ }
-            }
+            AtomicFile.WriteAllText(
+                FilePath,
+                JsonSerializer.Serialize(record, JsonOptions),
+                restrictPermissions: true);
         }
         catch
         {
