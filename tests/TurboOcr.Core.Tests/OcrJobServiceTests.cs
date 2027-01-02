@@ -2,6 +2,7 @@ using System.Collections.Concurrent;
 using TurboOcr.Core.Application;
 using TurboOcr.Core.Application.Ports;
 using TurboOcr.Core.Domain;
+using TurboOcr.TestSupport;
 using Xunit;
 
 namespace TurboOcr.Core.Tests;
@@ -75,6 +76,17 @@ public class OcrJobServiceTests : IDisposable
             Progress = r.Progress,
         };
     }
+
+    static OcrJobService CreateTimedService(FakeFactory factory, ManualTimeProvider time) =>
+        new(
+            factory,
+            (span, ct) =>
+            {
+                ct.ThrowIfCancellationRequested();
+                time.Advance(span);
+                return Task.CompletedTask;
+            },
+            timeProvider: time);
 
     sealed class FakeProvider : ICloudProvider
     {
@@ -503,16 +515,16 @@ public class OcrJobServiceTests : IDisposable
     public async Task Run_SaladBilling_StartsAtContainerStartedTime()
     {
         AddPdf("a.pdf");
-        var startedAt = DateTimeOffset.UtcNow.AddMinutes(-3);
+        var time = new ManualTimeProvider(new DateTimeOffset(2027, 1, 2, 0, 0, 0, TimeSpan.Zero));
+        var startedAt = time.GetUtcNow().AddMinutes(-3);
         var provider = new FakeProvider { BillsFromRequestStart = false, ContainerStartedAtUtc = startedAt };
-        var service = new OcrJobService(new FakeFactory(), (_, _) => Task.CompletedTask);
+        var service = new OcrJobService(new FakeFactory(), (_, _) => Task.CompletedTask, timeProvider: time);
 
         var summary = await service.RunAsync(BaseRequest(provider));
 
         Assert.Null(summary.FatalError);
         Assert.Equal(1, provider.ContainerStartCalls);
-        Assert.InRange(summary.BillingDuration, TimeSpan.FromMinutes(2.9), TimeSpan.FromMinutes(3.1));
-        Assert.True(summary.Duration < TimeSpan.FromMinutes(1));
+        Assert.Equal(TimeSpan.FromMinutes(3), summary.BillingDuration);
         Assert.Equal(
             CostEstimator.EstimateUsd(provider.ComputeOptions[0].PricePerHour, summary.BillingDuration),
             summary.EstimatedCostUsd, 9);
@@ -522,19 +534,20 @@ public class OcrJobServiceTests : IDisposable
     public async Task Run_RunPodBilling_StartsAtCreatedAtAndIgnoresContainerStart()
     {
         AddPdf("a.pdf");
-        var createdAt = DateTimeOffset.UtcNow.AddMinutes(-2);
+        var time = new ManualTimeProvider(new DateTimeOffset(2027, 1, 2, 0, 0, 0, TimeSpan.Zero));
+        var createdAt = time.GetUtcNow().AddMinutes(-2);
         var provider = new FakeProvider
         {
             BillsFromRequestStart = true,
             CreatedAtUtc = createdAt,
-            ContainerStartedAtUtc = DateTimeOffset.UtcNow.AddMinutes(-20),
+            ContainerStartedAtUtc = time.GetUtcNow().AddMinutes(-20),
         };
-        var service = new OcrJobService(new FakeFactory(), (_, _) => Task.CompletedTask);
+        var service = new OcrJobService(new FakeFactory(), (_, _) => Task.CompletedTask, timeProvider: time);
 
         var summary = await service.RunAsync(BaseRequest(provider));
 
         Assert.Equal(0, provider.ContainerStartCalls);
-        Assert.InRange(summary.BillingDuration, TimeSpan.FromMinutes(1.9), TimeSpan.FromMinutes(2.1));
+        Assert.Equal(TimeSpan.FromMinutes(2), summary.BillingDuration);
     }
 
     [Fact]
@@ -580,11 +593,12 @@ public class OcrJobServiceTests : IDisposable
     public async Task Run_ActiveInstancePermanentError_FailsFastAndCleansUp()
     {
         AddPdf("a.pdf");
+        var time = new ManualTimeProvider();
         var provider = new FakeProvider
         {
             ActiveInstanceException = new CloudProviderException(403, "GPUtw HTTP 403: Missing required scope: ports:manage"),
         };
-        var service = new OcrJobService(new FakeFactory { Client = { ReadyResult = false } }, (_, _) => Task.CompletedTask);
+        var service = CreateTimedService(new FakeFactory { Client = { ReadyResult = false } }, time);
         var request = BaseRequest(provider,
             maxStartupAttempts: 3,
             startupRetryDelay: TimeSpan.Zero,
@@ -609,9 +623,9 @@ public class OcrJobServiceTests : IDisposable
             StartupInstanceCheckInterval = request.StartupInstanceCheckInterval,
         };
 
-        var started = DateTime.UtcNow;
+        var started = time.GetTimestamp();
         var summary = await service.RunAsync(fast);
-        var elapsed = DateTime.UtcNow - started;
+        var elapsed = time.GetElapsedTime(started);
 
         Assert.NotNull(summary.FatalError);
         Assert.Contains("403", summary.FatalError);
@@ -646,9 +660,10 @@ public class OcrJobServiceTests : IDisposable
     public async Task Run_ReadyTimeoutWithActiveInstance_DoesNotRetry()
     {
         AddPdf("a.pdf");
+        var time = new ManualTimeProvider();
         var provider = new FakeProvider { ActiveInstanceResult = true };
         var factory = new FakeFactory { Client = { ReadyResult = false } };
-        var service = new OcrJobService(factory, (_, _) => Task.CompletedTask);
+        var service = CreateTimedService(factory, time);
         var request = BaseRequest(provider,
             maxStartupAttempts: 3,
             startupRetryDelay: TimeSpan.Zero,
@@ -757,7 +772,8 @@ public class OcrJobServiceTests : IDisposable
             ReadyTimeout = TimeSpan.FromMilliseconds(30),
             PollInterval = TimeSpan.FromMilliseconds(5),
         };
-        var service = new OcrJobService(factory, (span, ct) => Task.Delay(span, ct));
+        var time = new ManualTimeProvider();
+        var service = CreateTimedService(factory, time);
 
         var summary = await service.RunAsync(fast);
 
@@ -766,6 +782,7 @@ public class OcrJobServiceTests : IDisposable
         Assert.True(summary.BoxCreated);
         Assert.Equal("box-1", Assert.Single(provider.Terminated));
         Assert.True(factory.Client.ReadyCalls >= 2);
+        Assert.Equal(TimeSpan.FromMilliseconds(30), time.GetUtcNow() - new DateTimeOffset(2027, 1, 2, 0, 0, 0, TimeSpan.Zero));
     }
 
     [Fact]

@@ -149,7 +149,7 @@ Catatan:
 - API key disimpan di file JSON lokal (`0600` di Unix), belum memakai OS keychain.
 - DGX Spark 128GB (GPUtw) belum didukung karena arsitektur ARM64; image TurboOCR saat ini hanya `linux/amd64`.
 - Tidak ada fitur pause/resume atau cache hasil.
-- Build v0.1 belum ditandatangani; macOS/Windows dapat menampilkan peringatan keamanan.
+- Rilis saat ini belum ditandatangani/di-notarize karena kredensial signing (Apple Developer ID + notary, sertifikat code signing Windows) belum tersedia. macOS dapat menampilkan peringatan Gatekeeper (klik kanan → **Open**, atau `xattr -dr com.apple.quarantine "TurboOCR Desktop.app"`); Windows dapat menampilkan SmartScreen (**More info** → **Run anyway**). Verifikasi integritas unduhan lewat `SHA256SUMS.txt`.
 
 ## MCP Server (AI Agent)
 

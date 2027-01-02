@@ -1,5 +1,4 @@
 using System.Collections.ObjectModel;
-using System.Diagnostics;
 using System.Globalization;
 using System.Reflection;
 using Avalonia.Media;
@@ -157,6 +156,7 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
     readonly IConfirmDialog _confirmDialog;
     readonly IFolderOpener _folderOpener;
     readonly string? _jobLockPath;
+    readonly TimeProvider _timeProvider;
 
     AppSettings _settings;
     OutputFormat _format;
@@ -164,7 +164,7 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
     CancellationTokenSource? _cts;
     JobLock? _jobLock;
     Task<OcrJobSummary>? _jobTask;
-    readonly Stopwatch _runStopwatch = new();
+    long _runStartedTimestamp;
     CancellationTokenSource? _tickerCts;
     Task? _tickerTask;
     int _pCompletedFiles;
@@ -271,7 +271,8 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
         OcrJobService jobService,
         IConfirmDialog confirmDialog,
         IFolderOpener folderOpener,
-        string? jobLockPath = null)
+        string? jobLockPath = null,
+        TimeProvider? timeProvider = null)
     {
         _settingsStore = settingsStore;
         _imageTagService = imageTagService;
@@ -280,6 +281,7 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
         _confirmDialog = confirmDialog;
         _folderOpener = folderOpener;
         _jobLockPath = jobLockPath;
+        _timeProvider = timeProvider ?? TimeProvider.System;
         _settings = settingsStore.Load();
 
         Providers = providers.Select(p => new ProviderItem(p)).ToList();
@@ -1026,7 +1028,7 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
         OnPropertyChanged(nameof(ProgressFilesText));
         OnPropertyChanged(nameof(ProgressPagesText));
         OnPropertyChanged(nameof(ProgressElapsedText));
-        _runStopwatch.Restart();
+        _runStartedTimestamp = _timeProvider.GetTimestamp();
         _tickerCts = new CancellationTokenSource();
         _tickerTask = RunElapsedTickerAsync(_tickerCts.Token);
 
@@ -1071,9 +1073,9 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
     {
         try
         {
-            using var timer = new PeriodicTimer(TimeSpan.FromSeconds(1));
+            using var timer = new PeriodicTimer(TimeSpan.FromSeconds(1), _timeProvider);
             while (await timer.WaitForNextTickAsync(ct).ConfigureAwait(true))
-                UpdateProgressText(_runStopwatch.Elapsed);
+                UpdateProgressText(_timeProvider.GetElapsedTime(_runStartedTimestamp));
         }
         catch (OperationCanceledException)
         {
